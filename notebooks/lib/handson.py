@@ -445,7 +445,27 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                 _field(c)
                 for c in ("line_code", "proc", "station_code", "tester_id", "item_name", "n", "mean", "cpk", "ng_pct")
             ],
-            {"version": 1, "widgetType": "table", "frame": {"showTitle": True, "title": "Cpk の低い項目（上位20）"}},
+            {
+                "version": 2,
+                "widgetType": "table",
+                "encodings": {
+                    "columns": [
+                        {"fieldName": f, "displayName": n}
+                        for f, n in (
+                            ("line_code", "ライン"),
+                            ("proc", "工程"),
+                            ("station_code", "ステーション"),
+                            ("tester_id", "テスタ"),
+                            ("item_name", "項目"),
+                            ("n", "件数"),
+                            ("mean", "平均"),
+                            ("cpk", "Cpk"),
+                            ("ng_pct", "NG 率 %"),
+                        )
+                    ]
+                },
+                "frame": {"showTitle": True, "title": "Cpk の低い項目（上位20）"},
+            },
             {"x": 3, "y": 8, "width": 3, "height": 6},
         ),
     ]
