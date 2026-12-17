@@ -74,8 +74,9 @@ def convert_file(path, environment_version: str = "4") -> str:
     import pathlib
 
     p = pathlib.Path(path)
+    # indent=1：Jupyter と同じ形にして、差分を行ごとに読めるようにする
     return json.dumps(
-        to_ipynb(p.read_text(encoding="utf-8"), p.stem, environment_version), ensure_ascii=False
+        to_ipynb(p.read_text(encoding="utf-8"), p.stem, environment_version), ensure_ascii=False, indent=1
     )
 
 
