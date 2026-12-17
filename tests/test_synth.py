@@ -174,3 +174,16 @@ def test_one_tester_reads_low():
     m = meas[(meas.station_code == "E3") & (meas.item_code == "E3-002") & (meas.attempt_no == "1")]
     mean = pd.to_numeric(m.value, errors="coerce").groupby(m.tester_id).mean()
     assert mean["E3-L04-T2"] < mean["E3-L04-T1"] - 50
+
+
+def test_every_item_has_a_real_spec_range_and_spread():
+    """どの項目も、丸めたあとの規格の下限が上限より小さく、値にばらつきがある（Cpk が計算できる）。"""
+    m = synth.master_frame(synth.Config())
+    assert (m.lower_limit.astype(float) < m.upper_limit.astype(float)).all()
+    assert not m.lower_limit.str.startswith("-0").any()
+    meas = synth.rows_for(synth.Config(), "measure", (0, 0, 0), 0, 3)
+    v = pd.to_numeric(meas.value, errors="coerce")
+    std = v.groupby(meas.item_code).std()
+    assert (std > 0).all(), std[std <= 0]
+    ng = (meas.judge == "1").groupby(meas.item_code).mean()
+    assert (ng < 0.05).all(), ng[ng >= 0.05]  # ふだんの NG はごくわずか（仕込みのない日・ライン）
