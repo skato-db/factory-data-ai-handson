@@ -1,0 +1,75 @@
+# factory-data-ai-handson
+
+工場の検査データ（工程ごとの検査結果の CSV、検査規格書・不具合報告書の PDF）を、Databricks で取り込み・加工し、低遅延の照会、アプリ、エージェントにつなぐハンズオン教材です。
+題材は架空の駆動ユニット DU シリーズを作る架空の工場（`P01`・`P02`、ライン `L01`〜`L04`）。データと文書はすべて合成です。
+
+> **計画段階**：いまあるのは、開発の決まり、合成データの雛形、実データを入れないための仕組みと、計画だけです。各章のノートブックは目次だけで、まだ動きません。計画は [docs/plan.md](docs/plan.md)、データの設計は [docs/data-design.md](docs/data-design.md) にあります。
+
+## 狙い
+
+- 工程ごとに分かれた検査結果（ヘッダー・明細・マスタ）を、1つの書き方で増分に取り込み、元のシステムの出力の癖（重複ファイル、再検査の行、`NULL` の文字列、符号付きの数値など）を Silver で直せるようになる。
+- 直行率・工程能力（Cpk）・NG のパレートを Gold にし、ラインの異常や部品のロットの影響を、データと文書の両方からたどれるようになる。
+- 同じ表を、用途に合ったコンピュートで引けるようになる：集計と加工はサーバーレス、現場の端末やアプリからの選択的な照会は **Lakehouse//RT**、自然言語の問いは Genie Agent。
+
+## 章（予定）
+
+| 章 | ノートブック | 内容 | 時間 |
+|---|---|---|---|
+| 00 | `00_setup` | 設定を入れ、自分のスキーマ・ボリュームを作り、合成の検査データを作って置く | 15分 |
+| 01 | `01_extraction_overview` | 工場のデータを入れる方式の整理と選び方（読むだけ） | 15分 |
+| 02 | `02_autoloader_medallion` | 検査結果の CSV を Auto Loader で取り込み、Bronze → Silver → Gold（直行率・Cpk） | 35分 |
+| 03 | `03_docs_ai` | 検査規格書・不具合報告書の PDF を `ai_parse_document` と `ai_query` で読み、規格値をマスタと突き合わせる | 15分 |
+| 04 | `04_jobs_schedule` | 02と03を Lakeflow Jobs でつなぎ、毎朝自動で流す | 15分 |
+| 05 | `05_lakehouse_rt` | **Lakehouse//RT**（Public Preview）で、製造番号やラインで絞った照会を1秒未満で返し、サーバーレスと速さを比べる | 25分 |
+| 06 | `06_app_builder` | Genie App Builder で品質の振り返りアプリ（Beta。使えない環境は AI/BI ダッシュボード） | 25分 |
+| 07 | `07_genie_agent` | Genie Agent に、検査データと文書をまとめて聞く。API で呼ぶ | 30分 |
+| 08 | `08_rag_next` | RAG エージェント（別の教材への案内） | 5分 |
+| 99 | `99_cleanup` | 自分で作ったものを片付ける | 3分 |
+
+付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 設備から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章を SDP のパイプラインにする。
+
+各機能の状態は [docs/feature-status.md](docs/feature-status.md) にあります。
+
+## 環境の前提
+
+- Databricks on AWS。Lakehouse//RT は東京（`ap-northeast-1`）で使える（Public Preview）。
+- Unity Catalog、サーバーレスのコンピュート（ノートブックは環境バージョン 4 以上）、サーバーレスの SQL ウェアハウス。
+- 管理者が用意する共有のもの：カタログ（管理されたストレージの場所を付ける）、S3 の外部ロケーション、Lakehouse//RT のウェアハウス。手順は [docs/admin-setup.md](docs/admin-setup.md)（下書き）。
+- 受講者はリポジトリを Git フォルダとしてクローンし、`00_setup` に設定を入れて上から実行する（各章ができてから）。
+
+## 実データを入れないための仕組み
+
+この教材の合成データは実際の工場のデータに近い形にしています。元のデータの名前（表・列・社名・工場など）や値がリポジトリに入らないように、次の3つで止めます。
+
+1. データファイルをコミットしない：`.gitignore` で CSV・zip・parquet・xlsx・PDF などを除く。合成データも `00_setup` や手元で毎回作り、コミットしない。
+2. 禁止語の検査：Git のフック（`pre-commit`・`commit-msg`・`pre-push`）が `dev/check_denylist.py` を動かし、ステージした内容、ファイル名、コミットのメッセージ、push する前のすべてのファイルに禁止語がないかを見る。データの拡張子のファイルも止める（`git add -f` で `.gitignore` を越えたとき）。
+3. 禁止語の一覧はリポジトリの外に置く：一覧そのものが元の名前を含むため。一覧がないと、フックは失敗する（検査せずに通さない）。
+
+### 禁止語の一覧の置き方
+
+```bash
+mkdir -p ~/.config/factory-data-ai-handson
+chmod 700 ~/.config/factory-data-ai-handson
+# 一覧はオーナーから受け取る（リポジトリ・チャット・課題管理には貼らない）
+cp <受け取ったファイル> ~/.config/factory-data-ai-handson/denylist.txt
+chmod 600 ~/.config/factory-data-ai-handson/denylist.txt
+
+git config core.hooksPath .githooks   # クローンごとに1回
+python3 dev/check_denylist.py --all   # 試しに全ファイルを見る
+```
+
+- 別の場所に置くときは、環境変数 `FACTORY_HANDSON_DENYLIST` にパスを入れる。
+- 書き方：1行に1語。`#` で始まる行はコメント。`re:` で始めると正規表現。大文字・小文字は区別しない。
+- 見つかった語は先頭の2文字だけを表示する。
+
+## 開発
+
+```bash
+uv venv && uv pip install -e '.[dev]'
+python -m pytest -q && ruff check . && ruff format --check .
+python -m factory_handson.cli data --out build/synth --scale 1.0   # 合成データを作る（build/ はコミットしない）
+python3 dev/nb_convert.py notebooks/<名前>.py                       # 下書きの .py を .ipynb（環境バージョン 4）にする
+python3 dev/run_notebook_test.py --profile <p> --upload -p catalog=<c> -p s3_base=s3://<bucket>/<prefix> 00_setup
+```
+
+ルールは [CLAUDE.md](CLAUDE.md)。

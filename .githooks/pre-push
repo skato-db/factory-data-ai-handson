@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# pre-push：push の前に、禁止語の検査（全ファイルと、送るコミットのメッセージ）→ ruff → pytest。
+# GitHub Actions は使わない。品質は各自の push のたびに手元で確かめる。
+# 有効にする（クローンごとに1回）：git config core.hooksPath .githooks
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+cd "${ROOT}"
+
+echo "[pre-push] denylist..."
+python3 dev/check_denylist.py --all
+zero=0000000000000000000000000000000000000000
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "${local_sha}" = "${zero}" ] && continue   # ブランチの削除
+  if [ "${remote_sha}" = "${zero}" ]; then
+    range="${local_sha} --not --remotes"
+  else
+    range="${remote_sha}..${local_sha}"
+  fi
+  msgs="$(mktemp)"
+  # shellcheck disable=SC2086
+  git log --format=%B ${range} > "${msgs}"
+  python3 dev/check_denylist.py --message "${msgs}"
+  rm -f "${msgs}"
+done
+
+echo "[pre-push] ruff lint..."
+ruff check .
+echo "[pre-push] ruff format check..."
+ruff format --check .
+echo "[pre-push] pytest..."
+python3 -m pytest -q
+echo "[pre-push] OK"

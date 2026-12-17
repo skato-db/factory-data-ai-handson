@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------- データ（コミットしない）
+# 元のデータも合成データもコミットしない。合成データは src/factory_handson/synth.py が毎回作る。
+# 禁止語とデータの拡張子は、dev/check_denylist.py（pre-commit・pre-push）でも止める。
+data/
+build/
+out/
+synth_out/
+*.csv
+*.tsv
+*.gz
+*.tgz
+*.zip
+*.7z
+*.tar
+*.parquet
+*.orc
+*.avro
+*.feather
+*.arrow
+*.xlsx
+*.xls
+*.xlsm
+*.mdb
+*.accdb
+*.db
+*.sqlite
+*.bak
+*.dump
+*.pkl
+*.h5
+*.mf4
+*.mdf
+*.dat
+*.pdf
+# 禁止語の一覧・名前の対応表は、リポジトリの外（~/.config/factory-data-ai-handson/）に置く。
+# 誤ってリポジトリの中に置いても入らないようにする。
+denylist*.txt
+name-map*
+
+# ---------------------------------------------------------------- 開発
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# 環境変数・個人の認証情報
+.env
+.env.*
+.databrickscfg
+.databricks/
+
+# ローカルのエージェントの設定
+.claude/settings.json
+.claude/settings.local.json
+.mcp.json
+
+# OS・ログ
+.DS_Store
+Thumbs.db
+*.log
+yomiyasu-work/
+.yomiyasu/
