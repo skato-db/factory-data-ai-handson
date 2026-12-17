@@ -9,6 +9,7 @@
 | `read_files` | GA | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/read_files |
 | ストリーミングテーブル・マテリアライズドビュー | GA | 02・05 | https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
 | `try_cast` | GA | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/try_cast |
+| `AUTO CDC`（ストリーミングテーブルの FLOW 句） | GA | 02・付録 A4 | https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-streaming-table-auto-cdc |
 | `ai_parse_document` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
 | `ai_query` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query |
 | `ai_extract` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_extract |
@@ -29,6 +30,7 @@
 | Genie App Builder | **Beta** | 06 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
 | AI/BI ダッシュボード | GA | 06（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
 | Genie Agents | GA | 07 | https://docs.databricks.com/aws/en/genie-agents/ |
+| Genie Agents の API（Agent mode・Chat mode） | GA | 07 | https://docs.databricks.com/aws/en/genie-agents/conversation-api |
 | Genie Agent のボリュームのファイルの分析 | GA。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07 | https://docs.databricks.com/aws/en/genie-agents/volumes |
 | Lakehouse Federation（PostgreSQL） | GA | 付録 A1 | https://docs.databricks.com/aws/en/query-federation/postgresql |
 | Lakeflow Connect：SQL Server | GA | 01・付録 A1 | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-overview |
