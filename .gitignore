@@ -31,7 +31,7 @@ synth_out/
 *.mf4
 *.mdf
 *.dat
-*.pdf
+# 文書の PDF（合成）はコミットしてよい。docs/ と notebooks/ の下に置く
 # 禁止語の一覧・名前の対応表は、リポジトリの外（~/.config/factory-data-ai-handson/）に置く。
 # 誤ってリポジトリの中に置いても入らないようにする。
 denylist*.txt

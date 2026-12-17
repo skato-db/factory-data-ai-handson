@@ -1,176 +1,160 @@
 # 合成データの設計
 
-工場の検査システムが毎日 CSV で出すデータと同じ形の、合成データの設計です。名前と値はすべて架空です。
-作るのは `src/factory_handson/synth.py`（乱数のシードは固定。同じ設定からは同じファイルができる）。
+工場の検査システムが毎日ファイルで出すデータを、3本の表に簡素化した合成データです。名前と値はすべて架空です。
+`src/factory_handson/synth.py` が作り、乱数のシードは固定なので、同じ設定からは同じ値ができます。
 
 ```bash
-python -m factory_handson.cli data --out build/synth --scale 1.0   # build/ はコミットしない
+python -m factory_handson.cli data --out build/synth --size s --format csv   # build/ はコミットしない
+python -m factory_handson.cli estimate                                       # 規模ごとの行数と大きさ
 ```
 
 ## 題材
 
 - 製品：架空の駆動ユニット DU シリーズ（機種 `DU-100`・`DU-110`・`DU-120S`・`DU-130H`）
-- 工場とライン：`P01`（`L01`・`L02`）、`P02`（`L03`・`L04`）
-- 生産：1ライン1日 300台（`scale=1.0`）。2直（6:30〜15:15、15:30〜0:15）
-- 期間：2026-11-02（月）から3日分を `landing/` に、続く2日分を `future/`（04章で「翌日に届く」分）に置く
-- 製造番号 `unit_serial`：`U<ラインの番号><YYMMDD><連番4桁>`（例 `U022611040123`）
+- 工場とライン：ライン `L01` から順に、2本ずつ1つの工場（`P01`・`P02`…）にする。本数は規模で変わる
+- 生産：2直（6:30〜15:15、15:30〜0:15）。1ライン1日の台数は規模で変わる
+- 期間：2026-11-02（月）から、`days` 日分を `landing/` に、続く `future_days` 日分（04章で「翌日に届く」分）を `future/` に置く
+- 製造番号 `unit_serial`：`U<ラインの番号><YYMMDD><連番5桁>`（例 `U0226110400123`）
 
-工程は次の4つです（1台が流れる順）。
+題材は製造設備（PLC など）のデータではなく、製品そのものと、その検査機（テスタ）が出すデータです。工程は次の4つです（1台が流れる順）。表は工程で分けず、列 `proc` で区別します。
 
-| 工程 | 記号 | ステーション | 1ステーションの項目 | 組立の開始からの時間 |
-|---|---|---|---|---|
-| サブユニット検査 | `sub` | `B1` | 60 | −30分（サブユニットは先に作る） |
-| 組立検査 | `asm` | `A1`・`A2` | 10 | 0分 |
-| 完成検査 | `eol` | `E1`・`E2`・`E3` | 14 | +40分 |
-| 出荷検査 | `out` | `F1` | 20 | +120分 |
+| 工程 | 記号 | ステーション | 組立の開始からの時間 |
+|---|---|---|---|
+| サブユニット検査 | `sub` | `B1` | −30分（サブユニットは先に作る） |
+| 組立検査 | `asm` | `A1`・`A2` | 0分 |
+| 完成検査 | `eol` | `E1`・`E2`・`E3` | +40分 |
+| 出荷検査 | `out` | `F1` | +120分 |
+
+- 1つのステーションにテスタが2台あり（`E2-L02-T1` のような ID）、台ごとにどちらかで検査します。
+- 総合判定が NG の台は、30分後に同じステーションでもう一度検査します（検査の回次 `attempt_no` が 2）。
+
+1つのステーションの検査項目の数は規模で変わります。項目は工程ごとに3つの名前を順にくり返します。サブユニット検査は「油圧・リーク量・ソレノイド電流」、組立検査は「締付トルク・圧入荷重・隙間」、完成検査は「出力軸トルク・振動レベル・絶縁抵抗」、出荷検査は「外観・重量・ラベル照合」です。
+
+## 規模と形式
+
+規模は `00_setup` の入力欄 `data_size` で選びます。形式は `data_format` で CSV か Parquet を選びます。大きさは明細の CSV の目安で、Parquet はこれより小さくなります。
+
+| 規模 | ライン | 1ライン1日の台数 | 1ステーションの項目 | 日数（landing＋future） | 明細の行数 | CSV の大きさ |
+|---|---:|---:|---:|---:|---:|---:|
+| `s`（既定） | 4 | 300 | 3 | 3＋2 | 約13万 | 約20 MB |
+| `m` | 20 | 1,200 | 6 | 3＋2 | 約500万 | 約0.5 GB |
+| `l` | 50 | 2,400 | 15 | 8＋2 | 約1.3億 | 約13 GB |
+| `tb` | 100 | 2,400 | 17 | 363＋2 | 約104億 | 約1 TB |
+
+- 行は「1日×1ライン×2,000台」の区切りごとに作ります。乱数はその区切りのキーから作るので、区切りをどこで、どの順に作っても値は同じです。
+- 手元と `s` の規模では `generate()` が区切りを順に作ります。Databricks では `synth_spark.write_spark()` が区切りを Spark のタスクに分けて、並列に作って書きます。`m` 以上はこちらを使います。
+- 1区切り（`tb` の規模で明細約24万行）を作って CSV にするのに、手元の PC の1コアで約1秒かかります。`tb` の全体ではヘッダーの分を合わせて約25コア時間なので、作る時間は Spark が並列に使えるコアの数で決まります。
+- 規模が大きいほど、作る時間、保存の費用、02章以降の取り込みと集計の時間が増えます。受講者が多いときは、人数分かかります。
 
 ## フォルダとファイル
 
-元のシステムの出力に合わせ、表ごと・工場ごと・ラインごと・日ごとのフォルダに、1本の CSV を置きます。
+表ごとに、届いた日のフォルダに置きます。工場やラインでは分けません。
 
 ```
 landing/
-  inspection/<表>/plant=<工場>/line=<ライン>/dt=<YYYY-MM-DD>/<工場>_<ライン>_<日付>_<8桁の16進>.csv
-  master/<表>/snapshot=<YYYY-MM-DD>/<表>_<連番>.csv
+  inspection_result/day=<YYYY-MM-DD>/…csv（または .parquet）
+  inspection_measure/day=<YYYY-MM-DD>/…
+  item_master/…（1ファイル）
 future/
-  inspection/...（翌日以降の分。04章で landing/ にコピーする）
-manifest.json  … 設定と、表ごとの行数
+  inspection_result/day=<YYYY-MM-DD>/…（翌日以降の分。04章で landing/ にコピーする）
+  inspection_measure/day=<YYYY-MM-DD>/…
+manifest.json  … 設定と、表ごとの行数（手元で作ったとき）
 ```
 
-- 文字コードは UTF-8、改行は LF（品番マスタだけ CRLF）。1行目は列名。
-- 値は引用符で囲まない（値にカンマがあると列がずれる。癖の1つ）。
-- NULL は文字列 `NULL`。一部の列は空文字も混ざる。
+- 手元で作ると、1日1ファイルです。Spark で作ると、1日のフォルダに複数のファイルができます。
+- CSV は UTF-8、改行は LF、1行目は列名です。値はすべて文字列で書きます（Parquet も、列はすべて文字列）。
+- NULL は文字列 `NULL` です。
 
-## 表の一覧
+## 表
 
 Bronze はすべての列を文字列で取り込みます。下の「型」は Silver で付ける型です。
 
-### 検査結果（工程ごとにヘッダーと明細。8本）
+### `inspection_result`（ヘッダー）
 
-`<工程>_result` はヘッダーで、1行が1台×1ステーションです。
+1行が1台×1ステーションです。
 
 | 列 | 型 | 意味 |
 |---|---|---|
-| `plant_code` | STRING | 工場（`P01`・`P02`） |
-| `line_code` | STRING | ライン（`L01`〜`L04`） |
-| `station_code` | STRING | ステーション（`E1` など） |
 | `unit_serial` | STRING | 製造番号 |
+| `proc` | STRING | 工程（`sub`・`asm`・`eol`・`out`） |
+| `station_code` | STRING | ステーション（`E1` など） |
+| `tester_id` | STRING | 検査したテスタ（`E2-L02-T1` など） |
+| `attempt_no` | INT | 検査の回次（1、NG の台をもう一度検査したら 2） |
+| `plant_code` | STRING | 工場 |
+| `line_code` | STRING | ライン |
+| `model` | STRING | 機種（`DU-100` など） |
+| `bearing_lot` | STRING | 組み付けたベアリングのロット |
 | `tested_at` | TIMESTAMP | 検査の日時 |
-| `test_ymd` / `test_hms` | STRING | 検査の日付・時刻（`YYYYMMDD`・`HHMMSS`。`tested_at` と同じ時点） |
-| `abort_flag` | INT | 検査の中断（0／1） |
-| `product_code` | STRING | 製品品番（品番マスタの `製品品番`） |
-| `model_code` | STRING | 機種コード（品番マスタの `機種コード`） |
-| `tester_id` | STRING | 検査装置の ID |
-| `rework_count` | INT | 手直しの回数 |
-| `retest_count` | INT | 再検査の回数 |
-| `spec_no` | STRING | 規格の番号（多くは NULL） |
-| `run_pattern` | STRING | 運転パターンの番号（多くは NULL） |
 | `total_judge` | INT | 総合判定（0＝OK、1＝NG。再検査のあとの結果） |
-| `operator_code` | STRING | 作業者のコード（架空） |
-| `trace_key`（`eol`・`out`）／`model_key`（`asm`・`sub`） | STRING | ユニットの台帳とつなぐキー |
-| `updated_at` | TIMESTAMP | 行の更新日時（再検査で新しくなる） |
-| `updated_pgm` / `updated_by` | STRING | 更新したプログラム・利用者 |
+| `updated_at` | TIMESTAMP | 行の更新日時 |
 
-`<工程>_measure` は明細で、1行が1台×1ステーション×1項目です。
+### `inspection_measure`（明細）
+
+1行が1台×1ステーション×1項目です。
 
 | 列 | 型 | 意味 |
 |---|---|---|
-| `plant_code`・`line_code`・`station_code`・`unit_serial` | STRING | ヘッダーと同じ |
-| `item_code` / `item_sub1` / `item_sub2` | STRING | 検査項目のキー（検査項目マスタとつなぐ） |
-| `tested_at`・`test_ymd`・`test_hms` | | ヘッダーと同じ |
-| `first_judge` | INT | 初回の判定（0＝OK、1＝NG） |
-| `first_value` | DOUBLE | 初回の測定値（文字列で届く。`+012.345` のような形や、`N/A` も混ざる） |
-| `retest_judge` / `retest_value` | INT / DOUBLE | 再検査の判定・測定値（再検査しなければ NULL） |
-| `lower_limit` / `upper_limit` | DOUBLE | 規格の下限・上限 |
-| `step_no` / `step_name` | STRING | 検査の手順の番号・名前 |
-| `trace_key`／`model_key` | STRING | ヘッダーと同じ |
-| `updated_at`・`updated_pgm`・`updated_by` | | ヘッダーと同じ |
+| `unit_serial`・`proc`・`station_code`・`attempt_no` | | ヘッダーと同じ（この4列でヘッダーとつなぐ） |
+| `item_code` | STRING | 検査項目（`E2-000` など。検査項目マスタとつなぐ） |
+| `tested_at` | TIMESTAMP | 検査の日時 |
+| `value` | DOUBLE | 測定値（文字列で届く。`N/A` なども混ざる） |
+| `judge` | INT | 初回の判定（0＝OK、1＝NG） |
+| `retest_value` / `retest_judge` | DOUBLE / INT | 再検査の測定値・判定（再検査しなければ `NULL`） |
+| `updated_at` | TIMESTAMP | 行の更新日時（再検査を入れた版で新しくなる） |
 
-`sub_measure` には次の段階で `special_flag`・`special_name`（特別な検査の区分・名前）を足す。
+### `item_master`（検査項目マスタ）
 
-### マスタ
+1行がライン×工程×ステーション×項目です。
 
-| 表 | 1行 | 主な列 | 行数の目安 |
-|---|---|---|---|
-| `<工程>_item`（4本） | ライン×ステーション×検査項目 | `line_code`・`station_code`・`item_code`・`item_sub1`・`item_sub2`、`item_name_full`、`item_name`、`unit`、`updated_*` | 合わせて約 480 |
-| `spec_limits` | ライン×工程×検査項目 | `line_code`・`proc`・`item_code`、`item_name`、`unit`、`lower_limit`・`upper_limit`、`digits`（小数の桁）、`scale`、`updated_*` | 約 570 |
-| `product_master` | 製品品番 | `カテゴリ`・`モデル`・`機種コード`・`プロジェクト`・`仕向け`・`製品品番`・`顧客品番`（列名が日本語） | 4 |
-| `tester_part`（次の段階） | 検査装置のコード | 装置のコード、部品のコード、部品の名前 | 数十 |
-| `station_check_map`（次の段階） | ステーション×部品 | ステーション、部品、検査の区分 | 数百 |
-| `station_group`（次の段階） | ステーション | ステーションのグループ、表示の順 | 数十 |
-| `part_station`（次の段階） | 部品×ステーション | 部品、ステーション | 数十 |
-
-### 部品とユニット
-
-| 表 | 1行 | 主な列 |
+| 列 | 型 | 意味 |
 |---|---|---|
-| `unit_parts` | 1台×組み付けた部品 | `plant_code`・`unit_serial`・`part_code`・`seq`、`assembled_at`、`part_name`（ベアリング・ギヤ・ハウジング）、`part_serial`、`ship_hold_flag`、`lot_no`、`updated_*` |
-| `unit_trace` | 1台 | `plant_code`・`unit_serial`、`tested_at`、`sub_unit_no`、`initial_weight`、`product_code`、`build_type`、`trace_key`、`line_code`、`updated_*` |
+| `line_code`・`proc`・`station_code`・`item_code` | STRING | 検査項目のキー |
+| `item_name` | STRING | 項目名（`出力軸トルク1` など） |
+| `unit` | STRING | 単位 |
+| `lower_limit` / `upper_limit` | DOUBLE | 規格の下限・上限 |
 
 ## 表のつながり
 
 ```
-product_master.製品品番 ──< <工程>_result.product_code
-<工程>_result (plant_code, line_code, station_code, unit_serial) ──< <工程>_measure
-<工程>_measure (line_code, station_code, item_code) >── <工程>_item       ※約15%はマスタにない
-<工程>_measure (line_code, item_code) >── spec_limits (line_code, item_code, proc)
-unit_trace.unit_serial ──< <工程>_result.unit_serial（全工程で同じ製造番号）
-unit_trace.trace_key ── eol_result.trace_key ・ out_result.trace_key
-unit_parts.unit_serial >── unit_trace.unit_serial（1台に部品3つ）
+inspection_result (unit_serial, proc, station_code, attempt_no) ──< inspection_measure
+inspection_measure (line_code, proc, item_code) >── item_master    ※ line_code はヘッダーから取る
 ```
-
-## 行数の目安（`scale=1.0`、5日分の合計）
-
-| 表 | 行数 |
-|---|---:|
-| `asm_result` / `asm_measure` | 1.2万 / 12万 |
-| `sub_result` / `sub_measure` | 0.6万 / 36万 |
-| `eol_result` / `eol_measure` | 1.8万 / 25万 |
-| `out_result` / `out_measure` | 0.6万 / 12万 |
-| `unit_parts` / `unit_trace` | 1.8万 / 0.6万 |
-| マスタ | 約 1,100 |
-| **合計** | **約 92万行、CSV で約 160MB。手元の PC で約20秒** |
-
-ハンズオンでは `scale` を下げて、00_setup の待ち時間を短くする（例 `scale=0.3` で約30万行）。
 
 ## 値の作り方
 
 - 測定値：項目ごとに中心値と規格の幅（上下限）を決め、正規分布で作る。σ は「規格の幅の半分 ÷ k」、k は項目ごとに 3.5〜5.0 の一様乱数（Cpk ≒ 1.2〜1.7）。ふだんの NG はごくわずか。
-- 判定：測定値が上下限の外なら `first_judge=1`。NG の項目は再検査し、再検査の値で `retest_judge` を決める。多くは再検査で OK になる。
-- 小数の桁：項目ごとの `digits` で丸める。
-- 時刻：2直のそれぞれで、1台の間隔をタクトの 0.8〜1.2 倍で揺らす。2直の終わりの台は次の日の 0時台に検査される。
-- 乱数：`(シード, 表, 日付, ライン, 製造番号, 項目)` のハッシュから乱数を作る。行の順番や、ほかの表を変えても値は変わらない。
+- 判定：測定値が上下限の外なら `judge=1`。NG の項目は再検査し、再検査の値で `retest_judge` を決める。多くは再検査で OK になる。
+- 時刻：2直のそれぞれで台を等間隔に並べ、1台ずつタクトの ±0.2 倍の範囲で前後にずらす。2直の終わりの台は次の日の 0時台に検査される。
 
 ### 仕込み（答えのある傾向）
 
+日は「landing の最後の日」から数えます。規模を変えても、04章で翌日分を流すと傾向が見えます。
+
 | 仕込み | 内容 | 見つけ方 |
 |---|---|---|
-| 1. ドリフト | `L02` の完成検査 `E2` の「出力軸トルク」が、3日目（11/04）の 13時から上へずれる（1日で +3σ）。翌日分から NG が10%を超える | 04章で翌日分を流すと見える。07章で、保全記録（工具の交換）とつなぐ |
-| 2. 部品のロット | `L03` で2〜3日目に、ベアリングのロット `LB-1105` を組んだユニット（約4割）は、完成検査の「振動レベル」がばらつく（NG 約6%） | `unit_parts.lot_no` と `eol_measure` をつなぐ（トレーサビリティ） |
-| 3. 機種 | 出荷検査の「外観」の NG が、機種 `DU-120S` に偏る | 品番マスタとつなぎ、機種ごとに集計する |
+| 1. 検査機の校正のずれ | `L02` の完成検査 `E2` のテスタ `E2-L02-T1` だけ、「出力軸トルク」の値が landing の最後の日の 13時から上へずれる（1日で +3σ）。翌日分で、T1 の NG が約2割になる | 04章で翌日分を流すと見える。テスタごとに比べると T1 だけと分かる。07章で、検査機の校正記録・不具合報告書とつなぐ |
+| 2. 部品のロット | `L03` で landing の最後の2日に、ベアリングのロット `LB-1105` を組んだユニット（約4割）は、完成検査の「振動レベル」がずれて、ばらつく | ヘッダーの `bearing_lot` で集計する |
+| 3. 機種 | 出荷検査の「外観」の NG が、機種 `DU-120S` に偏る | ヘッダーの `model` で集計する |
+| 4. テスタの差 | 同じ機種・同じ項目でも、`L04` の完成検査 `E3` のテスタ `E3-L04-T2` は「絶縁抵抗」をいつも低めに出す（−1.5σ）。規格の中に収まることが多く、NG だけを見ても気づきにくい | ライン・テスタごとに測定値の平均と分布を比べる |
 
 ### 元のシステムの出力の癖（Silver で直すもの）
 
-| 癖 | いま | Silver での直し方 |
+| 癖 | 入れた量 | Silver での直し方 |
 |---|---|---|
-| 重複ファイル（抽出のやり直し）：同じフォルダに同じ中身の2本目 | 入れた（フォルダの約5%） | キーと `updated_at` で重複を除く |
-| 再検査の行が、翌日の抽出にもう一度出る（`updated_at` が新しく、再検査の列が入った版） | 入れた（NG の約3割） | キーごとに `updated_at` が一番新しい行を残す |
-| 明細の検査項目が、マスタにない | 入れた（約15%） | 左外部結合にし、項目名が NULL の行を数える |
-| 測定値が符号付き・ゼロ埋め（`+012.345`） | 入れた（約5%） | `try_cast` |
-| 測定値が数値でない（`N/A`・`---`・`該当なし`） | 入れた（約0.2%） | `try_cast` で NULL にし、元の文字列を別の列に残す |
-| NULL が文字列 `NULL` | 入れた | `NULLIF(col, 'NULL')` |
-| 全角スペースを含む値（項目名） | 入れた（`item_name_full`） | `regexp_replace` で全角スペースも除く（`trim` では消えない） |
-| 夜中の検査で、`tested_at` が翌日の 0時台 | 入れた（2直の終わり） | フォルダの日付と `tested_at` の日付を分けて扱う |
-| 品番マスタだけ CRLF、列名が日本語 | 入れた | 列名を英語に付け替える |
-| 値の中のカンマ（引用符なし）で、列が1つ以上ずれる | **未実装** | 列の数で見分け、別の表に分ける |
-| 空文字と `NULL` の混在 | **未実装** | 両方を NULL にする |
-| 半角カナ・丸数字・全角英数を含む項目名 | **未実装** | `normalize`（NFKC）で揃える |
-| 改行を含む値（1行が2行に割れる） | **未実装** | 列の数で見分ける |
-| 明細だけあってヘッダーがない（更新日時が検査日時より前） | **未実装** | 明細側を基準に数える |
-| `tested_at` が NULL の行 | **未実装** | 除いて数える |
-| 何日も前の検査の行が、更新されて今日の抽出に出る | **未実装** | `tested_at` の日付で集計する |
+| 再検査の行が、翌日の抽出にもう一度出る（`updated_at` が新しく、再検査の列が入った版） | NG の約3割 | キーごとに `updated_at` が一番新しい行を残す（AUTO CDC） |
+| 測定値が数値でない（`N/A`・`---`・`該当なし`） | 約0.2% | `try_cast` で NULL にし、元の文字列を別の列に残す |
+| NULL が文字列 `NULL` | すべて | `NULLIF(col, 'NULL')` |
+| 夜中の検査で、`tested_at` が翌日の 0時台 | 2直の終わり | フォルダの日付と `tested_at` の日付を分けて扱う |
+
+## Gold の1表（02章で作る）
+
+全工程の検査を「製造番号 × 検査項目 × 検査日時」の粒度で1つの表 `gold_inspection_item` にまとめます。推移図はこの表だけを読み、直行率・Cpk・NG のパレートもこの表の上に作ります。
+
+- 結合：Silver のヘッダー・明細・検査項目マスタ。品番マスタは持たず、機種はヘッダーの列 `model` を使う。
+- 主な列：`unit_serial`、`proc`（工程）、`station_code`、`tester_id`、`plant_code`、`line_code`、`model`、`bearing_lot`、`item_code`、`item_name`、`unit`、`tested_at`、`attempt_no`（検査の回次）、`is_final`（その製造番号・ステーションの最後の回次なら true）、`first_value`・`first_judge`（初回の値と判定）、`retest_value`・`retest_judge`（再検査の値と判定）、`lower_limit`・`upper_limit`（規格の上下限）。
+- 直行率は回次 1 の総合判定で、最終の合否は `is_final` の行で数える。
 
 ## リポジトリに入れないもの
 
-- 合成データの出力（`build/`、`*.csv` など）。`.gitignore` と `dev/check_denylist.py` で止める。
+- 合成データの出力（`build/`、`*.csv`、`*.parquet` など）。`.gitignore` と `dev/check_denylist.py` で止める。
 - 元のデータの名前と値。名前の対応表を作るときは、リポジトリの外（禁止語の一覧と同じフォルダ）に置く。

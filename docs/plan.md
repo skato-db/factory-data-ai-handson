@@ -5,9 +5,10 @@
 ## 方針
 
 - 骨格は車両データ版（[vehicle-data-ai-handson](https://github.com/skato-db/vehicle-data-ai-handson)）と同じにする：`00_setup` で設定を入れ、受講者ごとのスキーマ・ボリューム・ジョブ・Genie Agent・ダッシュボードはノートブックが冪等に作り、`99_cleanup` で消す。共有のもの（カタログ、外部ロケーション、Lakehouse//RT のウェアハウス）は管理者が用意する。AWS 前提。
-- 題材は架空の駆動ユニット DU シリーズ（`DU-100`・`DU-110`・`DU-120S`・`DU-130H`）を作る、架空の2つの工場（`P01`・`P02`）と4本のライン（`L01`〜`L04`）。工程は組立検査（`asm`）、サブユニット検査（`sub`）、完成検査（`eol`）、出荷検査（`out`）。
+- 題材は架空の駆動ユニット DU シリーズ（`DU-100`・`DU-110`・`DU-120S`・`DU-130H`）を作る、架空の工場（`P01`〜）とライン（`L01`〜。既定は4本）。題材は製造設備（PLC など）のデータではなく、製品そのものと、その検査機（テスタ）が出すデータ。工程はサブユニット検査（`sub`）、組立検査（`asm`）、完成検査（`eol`）、出荷検査（`out`）。表はヘッダー・明細・検査項目マスタの3本にし、工程は列で区別する（[data-design.md](data-design.md)）。
 - データは、工場の検査システムが毎日出す CSV と同じ形の合成データ。テーブル・列・値はすべて架空の名前で、元の名前をリポジトリに書かない（[README](../README.md) の「実データを入れないための仕組み」）。
-- 合成データはリポジトリにコミットしない。`00_setup` が `src/factory_handson/synth.py` を動かし、受講者のボリュームに直接書く（車両版は `data/seed` をコミットしてコピーしていた。ここが一番大きな違い）。
+- 合成データはリポジトリにコミットしない。`00_setup` が `src/factory_handson/synth.py` で CSV か Parquet のファイルを作り、受講者のボリュームに書く。表には直接書かず、02章でそのファイルを Auto Loader で増分に取り込む。規模は `s`（約10 MB）から `tb`（CSV で約1 TB）まで選べ、`m` 以上は Spark で並列に作る（車両版は `data/seed` をコミットしてコピーしていた。ここが一番大きな違い）。
+- 文書（検査規格書・不具合報告書などの PDF）は合成したものをコミットしてよい。`00_setup` がボリュームにコピーする。
 
 ## 章の対応表
 
@@ -15,18 +16,18 @@
 
 | 車両版の章 | この版の章 | 変える点 | 使う機能（状態） |
 |---|---|---|---|
-| 00 `00_setup` | 00 `00_setup` | 走行データのコピーをやめ、合成データを作って書く。入力欄に `rt_warehouse_id` を足す | Unity Catalog のボリューム（GA） |
-| 01 `01_extraction_overview` | 01 `01_extraction_overview` | 方式の表を工場向けにする：検査装置 → MES の DB → 毎日の CSV（いまの形）、DB の CDC、Federation、設備からの直接送信 | （読むだけ）Lakeflow Connect の SQL Server（GA）など |
-| 02 `02_autoloader_medallion` | 02 `02_autoloader_medallion` | 1日1ファイルの走行サマリー → 工程ごとのヘッダー・明細・マスタ（20本）。1つの書き方で全部の表を取り込む。Silver で、元のシステムの出力の癖を直す（重複ファイル、再検査の行、符号付きの数値、`NULL` の文字列、全角スペース、列のずれ）。Gold は直行率・Cpk・NG のパレート | Auto Loader（GA）、ストリーミングテーブル・マテリアライズドビュー（GA）、`try_cast`（GA） |
-| 03 `03_spec_docs_ai` | 03 `03_docs_ai` | 仕様書 → 検査規格書・作業標準書・不具合報告書・設備保全記録。規格値（上下限）を抜き出し、マスタと突き合わせる | `ai_parse_document`（GA）、`ai_query`（GA）、`ai_extract`（GA） |
+| 00 `00_setup` | 00 `00_setup` | 走行データのコピーをやめ、合成データを作って書く。入力欄に `rt_warehouse_id`、`data_size`（規模）、`data_format`（CSV か Parquet）を足す。同じ設定で作ったデータがあれば作り直さない（作り直すと、Auto Loader が新しいファイルとして読み直すため） | Unity Catalog のボリューム（GA） |
+| 01 `01_extraction_overview` | 01 `01_extraction_overview` | 方式の表を工場向けにする：検査機 → MES の DB → 毎日の CSV（いまの形）、DB の CDC、Federation、検査機の PC からの直接送信 | （読むだけ）Lakeflow Connect の SQL Server（GA）など |
+| 02 `02_autoloader_medallion` | 02 `02_autoloader_medallion` | 1日1ファイルの走行サマリー → ヘッダー・明細・検査項目マスタ（3本）。1つの書き方で全部の表を取り込む。Silver で、元のシステムの出力の癖を直す（再検査の行、数値でない測定値、`NULL` の文字列）。Gold は、全工程を「製造番号 × 検査項目 × 検査日時」で1表にまとめた `gold_inspection_item`（初回と再検査の値・判定、規格の上下限、検査の回次、最終検査のフラグ）。推移図はこの表だけを読み、直行率・Cpk・NG のパレートもこの表の上に作る | Auto Loader（GA）、ストリーミングテーブル・マテリアライズドビュー（GA）、`try_cast`（GA） |
+| 03 `03_spec_docs_ai` | 03 `03_docs_ai` | 仕様書 → 検査規格書・検査機の校正記録・不具合報告書。規格値（上下限）を抜き出し、マスタと突き合わせる | `ai_parse_document`（GA）、`ai_query`（GA）、`ai_extract`（GA） |
 | 04 `04_jobs_schedule` | 04 `04_jobs_schedule` | 翌日分の CSV を置いて増分を流す。翌日分から NG が増え始める仕込みを、ここで見せる | Lakeflow Jobs のスケジュール（GA）、ファイル到着のトリガー（GA、紹介だけ） |
 | 05 `05_mdf4_impulse` | **05 `05_lakehouse_rt`（新しい章）** | MDF4 と impulse は外す（走行データ固有）。代わりに Lakehouse//RT で、製造番号やラインで絞った `SELECT` を1秒未満で返す | **Lakehouse//RT（Public Preview）**、Statement Execution API（GA）、liquid clustering（GA）、`system.query.history` |
 | 06 `06_app_builder` | 06 `06_app_builder` | 走行の振り返り → 品質の振り返り（ラインの直行率、NG の多い項目、製造番号ごとの結果） | Genie App Builder（**Beta**）、AI/BI ダッシュボード（GA、代わり） |
-| 07 `07_genie_agent` | 07 `07_genie_agent` | 表と文書を工場向けにする。「L02 の NG が増えた理由」を、データと保全記録からたどる | Genie Agents（GA）、ボリュームのファイルの分析（GA。東京は cross-Geo processing が要る） |
+| 07 `07_genie_agent` | 07 `07_genie_agent` | 表と文書を工場向けにする。「L02 の NG が増えた理由」を、データ（テスタごとの比較）と検査機の校正記録・不具合報告書からたどる | Genie Agents（GA）、ボリュームのファイルの分析（GA。東京は cross-Geo processing が要る） |
 | 08 `08_rag_next` | 08 `08_rag_next` | 案内先の題材を、作業標準書・不具合報告書の検索にする | （案内だけ） |
 | 99 `99_cleanup` | 99 `99_cleanup` | 消すものの名前を変える | — |
 | 付録 A1 | 付録 A1 | 外部の DB → MES の DB（SQL Server・PostgreSQL） | Lakehouse Federation（GA）、Lakeflow Connect の SQL Server（GA） |
-| 付録 A2 | 付録 A2 | 走行テレメトリ → 検査装置・設備の PC からの直接送信 | Zerobus Ingest（GA） |
+| 付録 A2 | 付録 A2 | 走行テレメトリ → 検査機の PC からの直接送信 | Zerobus Ingest（GA） |
 | 付録 A3 | 付録 A3 | 架空の台上試験機 → 架空の検査装置の API | Python Data Source（GA） |
 | 付録 A4 | 付録 A4 | 02章の SDP のパイプライン。期待値（expectations）で癖のある行を数える | Lakeflow Spark Declarative Pipelines（GA） |
 
@@ -56,11 +57,17 @@
 
 ### 章の流れ（予定）
 
-1. 表の準備（サーバーレスのコンピュートで）：Lakehouse//RT では作れないので、ノートブックのサーバーレスで作る。
-   - Silver の明細（`eol_measure` など）を、`unit_serial`・`line_code`・`tested_at` で liquid clustering にする。
-   - 「ラインごと・時間ごとの NG 率」をマテリアライズドビューで先に集計しておく。
+1. データの配置を Lakehouse//RT 向けに整える（サーバーレスのコンピュートで）：Lakehouse//RT は表を作れず、速さは読む表の配置で決まる。このため、この章では引く前に配置を整えることを中心に扱う。
+   - 引く表を分ける：02章の Silver はストリーミングテーブルで、1日ごとのファイルを増分で足すので、小さなファイルが多くなる。照会に使う列だけを持つ表を、Silver から別に作る（例 `measure_serving`）。
+   - クエリーの絞り込みの列で liquid clustering にする。キーは少なくする（10 TB 未満の表では、キーが多いと1列での絞り込みが遅くなる）。製造番号で引く明細は `unit_serial`、ラインと時間で引く表は `line_code`・`tested_at`。
+   - 「ラインごと・1時間ごとの NG 率」は、マテリアライズドビューで先に集計し、`line_code` と時刻で clustering にする。大きな表どうしの結合や集計を、照会のときにさせない（シャッフルのガードレールにかからないようにする）。
+   - 作ったあとに `OPTIMIZE` を流す（前に書いたデータを並べ直すときは `OPTIMIZE ... FULL`）。`DESCRIBE DETAIL` でファイルの数を見て、刈り込み後のファイルの上限（10,000 本）より十分少ないことを確かめる。
+   - 運用では予測的最適化（predictive optimization）と自動の liquid clustering（`CLUSTER BY AUTO`）に任せる方法を紹介する。
+   - 配置を整える前の表（Silver のまま）と後の表で同じクエリーを流し、クエリープロファイルで読んだファイルの数と時間を比べる。
 2. Lakehouse//RT で引く：Statement Execution API に、パラメーター付きの `SELECT` を送る（「この製造番号の全工程の結果」「直近1時間の L02 の NG 率」）。
-3. 速さを比べる：同じクエリーを、サーバーレスの SQL ウェアハウスと Lakehouse//RT で20回ずつ流し、`system.query.history` で p50・p90 を比べる。クエリータグで絞る。
+   - サーバーレスの Python のノートブックから、Databricks SDK の `statement_execution.execute_statement` で送る。Lakehouse//RT はジョブのタスクにも、Python のノートブックのコンピュートにもできないが、ノートブックから API で呼ぶことはできる。SQL エディタと SQL のノートブックではコンピュートとして選べる。
+   - Lakehouse//RT は結果を返し終えた文の状態を `SUCCEEDED` ではなく `CLOSED` で返す。結果は Arrow の形で応答に入る。状態を見るコードは両方を成功として扱う。
+3. 速さを比べる：配置を整えた表に同じクエリーを、サーバーレスの SQL ウェアハウスと Lakehouse//RT で20回ずつ流し、`system.query.history` で p50・p90 を比べる。クエリータグで絞る。
 4. できないことを試す：`ai_query` を入れたクエリーや `CREATE TABLE` を流し、エラー（`UNSUPPORTED_FEATURE`）を確かめる。
 5. （任意）同じクエリーで AI/BI ダッシュボードを作り、Lakehouse//RT で動かす。
 
@@ -69,6 +76,7 @@
 - ワークスペースの **プレビュー** で **Lakehouse RT** を有効にする。
 - 受講者全員で使う Lakehouse//RT のウェアハウスを1つ作り（小さいサイズ、自動停止は短く）、受講者のグループに **Can use** を付ける。ID を `rt_warehouse_id` として伝える。
 - カタログに、管理されたストレージの場所（S3）を付ける。既定のストレージの表は Lakehouse//RT で読めないため。
+- カタログで予測的最適化を有効にする（1. の運用の紹介）。
 - `system.query.history` を受講者が読めるようにする（3. の比較）。読めないときは、ノートブックで測った時間だけで比べる。
 
 ## 進める順番
@@ -80,6 +88,7 @@
 
 ## 決めていないこと
 
-- 文書（PDF）の作り方。車両版のように HTML から PDF を作るか（plutoprint）。PDF もコミットしないなら、00_setup で作る。
+- 文書（PDF）の作り方。車両版のように HTML から PDF を作るか（plutoprint）。できた PDF はコミットする。
+- 05章で、配置を整える前と後の差が、どの規模（`m`・`l`・`tb`）から見えるか。規模ごとに、作る時間と費用もあわせて測る。
 - 06章のアプリから Lakehouse//RT のウェアハウスを使えるか（ドキュメントに書かれていない。検証が要る）。
-- 05章で Python の SQL Connector を使うか、REST を直接呼ぶか（Statement Execution API v2 の状態も、作るときに確かめる）。
+- 05章で SDK（Statement Execution API v1）のほかに、Python の SQL Connector か v2 も見せるか（v2 の状態も、作るときに確かめる）。

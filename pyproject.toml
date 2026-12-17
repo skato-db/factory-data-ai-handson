@@ -3,10 +3,12 @@ name = "factory-handson"
 version = "0.1.0"
 description = "工場の検査データ×AI ハンズオン教材（合成データの生成と、ノートブックが使う共通の関数）"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["numpy>=1.26", "pandas>=2.1", "pyarrow>=14"]  # Databricks のサーバーレスの環境に入っている
+
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+spark = ["cloudpickle>=3"]  # synth_spark（Databricks に入っている）
 
 [build-system]
 requires = ["hatchling"]
