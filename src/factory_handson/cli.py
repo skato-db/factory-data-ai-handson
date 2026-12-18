@@ -22,7 +22,9 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--format", default="csv", choices=synth.FORMATS)
     d.add_argument("--seed", type=int, default=synth.Config.seed)
     sub.add_parser("estimate", help="規模ごとの行数と、CSV の大きさの目安")
-    p = sub.add_parser("docs", help="文書の PDF を作る（検査規格書・検査機の校正記録・不具合報告書）")
+    p = sub.add_parser(
+        "docs", help="文書の PDF を作る（検査規格書・検査機の校正記録・不具合報告書・4M 変更連絡書）"
+    )
     p.add_argument("--out", default="docs/pdf")
     args = a.parse_args(argv)
     if args.cmd == "data":
