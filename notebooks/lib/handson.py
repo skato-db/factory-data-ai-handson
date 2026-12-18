@@ -38,30 +38,35 @@ SCHEMA_COMMENT = "factory-data-ai-handson の自分の作業場所"
 #: LLM を自動で選ぶときの、好む順（名前にこの文字列を含むもの。同じ順位なら名前の新しそうなもの）
 LLM_PREFERENCE = ("claude-sonnet", "claude-opus", "claude", "gpt", "gemini", "llama")
 
-#: 取り込む元のファイル（landing の下のフォルダ名）。docs/data-design.md の3本の表
+#: 取り込む元のファイル（landing の下のフォルダ名）。docs/data-design.md の4本の表
 SOURCES = {
-    "result": "inspection_result",  # ヘッダー：1台×1ステーション×1回次
-    "measure": "inspection_measure",  # 明細：1台×1ステーション×1回次×1項目
-    "master": "item_master",  # 検査項目マスタ：ライン×工程×ステーション×項目
+    "header": "inspection_header",  # ヘッダー：1台×1検査工程
+    "item": "inspection_item",  # 明細：1台×1検査工程×1項目（初回と最後の再検査を1行に並べる）
+    "item_master": "item_master",  # 検査項目マスタ：ライン×検査の種類×検査工程×項目
+    "product_master": "product_master",  # 品目マスタ：品目（機種・仕向けなど）
 }
 
-#: 02章で作る表の名前（後の章はこの名前で読む）
+#: 翌日以降に届く（04章で landing に置く）のは、ヘッダーと明細だけ
+DAILY_SOURCES = ("header", "item")
+
+#: 02章のパイプラインと、後の章で使う表・ビューの名前
 TABLES = {
-    "bronze_result": "bronze_inspection_result",
-    "bronze_measure": "bronze_inspection_measure",
-    "silver_result": "silver_inspection_result",
-    "silver_measure": "silver_inspection_measure",
+    "bronze_header": "bronze_inspection_header",
+    "bronze_item": "bronze_inspection_item",
+    "silver_header": "silver_inspection_header",
+    "silver_item": "silver_inspection_item",
     "item_master": "item_master",
+    "product_master": "product_master",
     "gold": "gold_inspection_item",  # 製造番号×検査項目×検査日時の1表
-    "gold_fpy": "gold_line_daily_yield",  # 日×ライン×工程の直行率
-    "gold_cpk": "gold_item_cpk",  # ライン×テスタ×検査項目の Cpk
-    "gold_pareto": "gold_ng_pareto",  # 工程×項目の NG の件数
-    "docs_text": "inspection_docs_text",  # 03章：文書のテキスト
-    "docs_summary": "inspection_docs_summary",  # 03章：文書の要約
+    "rt_unit": "rt_unit_inspection",  # 05章：Lakehouse//RT で製造番号から引く表（unit_serial で clustering）
+    "mv_unit": "mv_inspection_unit",  # メトリクスビュー（台の粒度）：台数・直行率・最終の合格率
+    "mv_item": "mv_inspection_item",  # メトリクスビュー（明細の粒度）：検査数・初回 NG・NG 率・Cpk
+    "docs": "inspection_docs",  # 03章：文書の本文と要約（1行＝1文書）
     "docs_limits": "inspection_docs_limits",  # 03章：検査規格書から抜き出した規格値
-    "rt_unit": "rt_unit_inspection",  # 05章：製造番号で引く表
-    "rt_hourly": "rt_line_hourly",  # 05章：ライン×1時間の NG 率
 }
+
+#: 02章のパイプラインのソース（リポジトリの中の相対パス）
+PIPELINE_SQL = os.path.join("notebooks", "pipeline", "inspection_pipeline.sql")
 
 #: 文書の PDF の置き場所（リポジトリの中の相対パス）。00_setup がボリュームにコピーする
 DOCS_DIR = os.path.join("docs", "pdf")
@@ -111,9 +116,8 @@ def derived(cfg: dict, email: str) -> dict:
         "job_name": f"{NAME_PREFIX}-{schema}",
         "agent_name": f"DU 検査データ アシスタント（{schema}）",
         "dashboard_name": f"DU 検査の振り返り（{schema}）",
-        # 付録 A4 の SDP のパイプラインと、その表を作るスキーマ
-        "pipeline_name": f"{NAME_PREFIX}-sdp-{schema}",
-        "sdp_schema": f"{schema}_sdp",
+        # 02章のパイプライン（Bronze → Silver → Gold）
+        "pipeline_name": f"{NAME_PREFIX}-pipeline-{schema}",
     }
 
 
@@ -161,7 +165,7 @@ def copy_tree(src: str, dst: str) -> int:
 def future_days(future: str) -> list[str]:
     """future（翌日以降の控え）にある日（day=YYYY-MM-DD の YYYY-MM-DD）を、古い順に返す。"""
     days = set()
-    for name in SOURCES.values():
+    for name in (SOURCES[k] for k in DAILY_SOURCES):
         d = os.path.join(future, name)
         if os.path.isdir(d):
             days |= {x[4:] for x in os.listdir(d) if x.startswith("day=")}
@@ -171,7 +175,7 @@ def future_days(future: str) -> list[str]:
 def deliver_day(future: str, landing: str, day: str) -> int:
     """future にある1日分（ヘッダーと明細）を landing に置く。すでにあれば置き直さない。置いた数を返す。"""
     n = 0
-    for name in SOURCES.values():
+    for name in (SOURCES[k] for k in DAILY_SOURCES):
         src = os.path.join(future, name, f"day={day}")
         if os.path.isdir(src):
             n += copy_tree(src, os.path.join(landing, name, f"day={day}"))
@@ -189,6 +193,165 @@ def percentile(values: list[float], q: float) -> float:
     return xs[lo] + (xs[hi] - xs[lo]) * (pos - lo)
 
 
+# ---------------------------------------------------------------- 02章のパイプライン
+
+
+def pipeline_spec(name: str, catalog: str, schema: str, source_file: str, landing: str, data_format: str) -> dict:
+    """02章のパイプラインの設定（Pipelines API の本文）。source_file はワークスペースの中のパス（/Workspace を外したもの）。"""
+    return {
+        "name": name,
+        "catalog": catalog,
+        "schema": schema,  # 表を作る既定のスキーマ（自分のスキーマ）
+        "serverless": True,
+        "continuous": False,  # 更新を始めたときだけ動く（常に動かしておかない）
+        "development": False,
+        "channel": "CURRENT",
+        "root_path": os.path.dirname(source_file),  # パイプラインの画面で、このフォルダのファイルが見える
+        "libraries": [{"file": {"path": source_file}}],
+        "configuration": {"landing": landing, "data_format": data_format},  # SQL の ${landing}・${data_format}
+    }
+
+
+def find_pipeline_id(api, name: str) -> str:
+    """名前が同じパイプラインの ID を返す（なければ空）。api は WorkspaceClient().api_client.do。"""
+    found = api("GET", "/api/2.0/pipelines", query={"filter": f"name LIKE '{name}'"}).get("statuses", [])
+    return found[0]["pipeline_id"] if found else ""
+
+
+def upsert_pipeline(api, spec: dict) -> str:
+    """パイプラインを作る（同じ名前があれば設定を上書きする）。ID を返す。"""
+    pipeline_id = find_pipeline_id(api, spec["name"])
+    if pipeline_id:
+        api("PUT", f"/api/2.0/pipelines/{pipeline_id}", body={**spec, "id": pipeline_id})
+        return pipeline_id
+    return api("POST", "/api/2.0/pipelines", body=spec)["pipeline_id"]
+
+
+def run_pipeline(api, pipeline_id: str, poll_s: int = 20, log=print) -> str:
+    """パイプラインの更新を1回始め、終わるまで待つ。終わったときの状態（COMPLETED など）を返す。"""
+    import time
+
+    update_id = api("POST", f"/api/2.0/pipelines/{pipeline_id}/updates", body={})["update_id"]
+    last = ""
+    while True:
+        state = api("GET", f"/api/2.0/pipelines/{pipeline_id}/updates/{update_id}")["update"]["state"]
+        if state != last:
+            log(time.strftime("%H:%M:%S"), state)
+            last = state
+        if state in ("COMPLETED", "FAILED", "CANCELED"):
+            return state
+        time.sleep(poll_s)
+
+
+# ---------------------------------------------------------------- メトリクスビュー（02章）
+
+#: どちらのメトリクスビューにもある、集計の切り口（フィールド）。(名前, 式, 表示名, 説明)
+_COMMON_FIELDS = [
+    ("day", "date(tested_at)", "検査日", "初回の検査の日（tested_at の日付）"),
+    ("plant_code", "plant_code", "工場", "工場（P01〜）"),
+    ("line_code", "line_code", "ライン", "ライン（L01〜）"),
+    ("inspection_type", "inspection_type", "検査の種類", "sub サブユニット検査、asm 組立検査、eol 完成検査、out 出荷検査"),
+    ("inspection_process_code", "inspection_process_code", "検査工程", "検査工程（E1 など）"),
+    ("tester_id", "tester_id", "テスタ", "検査したテスタ（例 E2-L02-T1）。再検査も同じテスタ"),
+    ("product_code", "product_code", "品目", "品目（品目マスタのキー）"),
+    ("model", "model", "機種", "機種（DU-100・DU-110・DU-120S・DU-130H）"),
+    ("destination", "destination", "仕向け", "仕向け（JP 国内、NA 北米、EU 欧州、AS アジア）"),
+    ("project", "project", "プロジェクト", "プロジェクト"),
+    ("category", "category", "カテゴリ", "カテゴリ（標準・小型・高出力）"),
+    ("bearing_lot", "bearing_lot", "ベアリングのロット", "組み付けたベアリングのロット"),
+]
+
+
+def _yaml_str(v: str) -> str:
+    return "'" + v.replace("'", "''") + "'"
+
+
+def _fields_yaml(fields) -> str:
+    out = []
+    for name, expr, label, comment in fields:
+        out += [
+            f"  - name: {name}",
+            f"    expr: {expr}",
+            f"    display_name: {_yaml_str(label)}",
+            f"    comment: {_yaml_str(comment)}",
+        ]
+    return "\n".join(out)
+
+
+def _measures_yaml(measures) -> str:
+    out = []
+    for name, expr, label, comment in measures:
+        out += [
+            f"  - name: {name}",
+            f"    expr: {expr}",
+            f"    display_name: {_yaml_str(label)}",
+            f"    comment: {_yaml_str(comment)}",
+        ]
+    return "\n".join(out)
+
+
+def metric_view_yaml(catalog: str, schema: str) -> dict:
+    """02章で作るメトリクスビュー2つの YAML（名前 → YAML）。どちらも gold_inspection_item だけを元にする。"""
+    gold = f"{catalog}.{schema}.gold_inspection_item"
+    unit_source = (
+        "SELECT unit_serial, inspection_type, inspection_process_code, tester_id, plant_code, line_code, "
+        "product_code, model, destination, project, category, bearing_lot, min(tested_at) AS tested_at, "
+        "max(first_judge) AS first_ng, max(total_judge) AS final_ng "
+        f"FROM {gold} GROUP BY ALL"
+    )
+    unit = f"""version: 1.1
+comment: {_yaml_str("検査の台の粒度（1行＝1台×1検査工程）のメトリクス。台数・直行台数・直行率・最終の合格率。直行は、集計の範囲の中で初回の判定（first_judge）に NG が1つもない台")}
+source: {unit_source}
+fields:
+{_fields_yaml(_COMMON_FIELDS)}
+measures:
+{_measures_yaml([
+    ("units", "COUNT(DISTINCT unit_serial)", "台数", "製造番号の数"),
+    ("first_pass_units", "COUNT(DISTINCT unit_serial) - COUNT(DISTINCT CASE WHEN first_ng = 1 THEN unit_serial END)",
+     "直行台数", "集計の範囲の中で、初回の判定に NG が1つもない台の数。再検査で OK になった台は数えない"),
+    ("first_pass_yield", "try_divide(COUNT(DISTINCT unit_serial) - COUNT(DISTINCT CASE WHEN first_ng = 1 THEN unit_serial END), COUNT(DISTINCT unit_serial))",
+     "直行率", "直行台数 ÷ 台数（0〜1）"),
+    ("final_pass_rate", "try_divide(COUNT(DISTINCT unit_serial) - COUNT(DISTINCT CASE WHEN final_ng = 1 THEN unit_serial END), COUNT(DISTINCT unit_serial))",
+     "最終の合格率", "集計の範囲の中で、総合判定（再検査のあとの結果）に NG が1つもない台の割合（0〜1）"),
+])}
+"""
+    item_fields = _COMMON_FIELDS + [
+        ("item_code", "item_code", "検査項目コード", "検査項目（E2-000 など）"),
+        ("item_name", "item_name", "検査項目", "項目名（出力軸トルク1 など）"),
+        ("item_base_name", "regexp_replace(item_name, '[0-9]+$', '')", "検査項目（番号なし）", "項目名から末尾の番号を除いたもの（出力軸トルク など）"),
+        ("unit", "unit", "単位", "測定値の単位"),
+    ]
+    cpk = (
+        "try_divide(LEAST(MAX(upper_limit) - AVG(first_value), AVG(first_value) - MIN(lower_limit)), "
+        "3 * STDDEV(first_value))"
+    )
+    item = f"""version: 1.1
+comment: {_yaml_str("検査の明細の粒度（1行＝1台×1検査工程×1項目）のメトリクス。検査数・初回 NG の件数・NG 率・平均・標準偏差・Cpk")}
+source: {gold}
+fields:
+{_fields_yaml(item_fields)}
+measures:
+{_measures_yaml([
+    ("inspections", "COUNT(1)", "検査数", "明細の件数（項目ごとの検査の数）"),
+    ("first_ng_count", "SUM(first_judge)", "初回 NG の件数", "初回の判定が NG の明細の件数"),
+    ("ng_rate", "try_divide(SUM(first_judge), COUNT(1))", "NG 率", "初回 NG の件数 ÷ 検査数（0〜1）"),
+    ("mean_value", "AVG(first_value)", "平均", "初回の測定値の平均"),
+    ("stddev_value", "STDDEV(first_value)", "標準偏差", "初回の測定値の標準偏差"),
+    ("cpk", cpk, "Cpk",
+     "工程能力指数。min(上限−平均, 平均−下限) ÷ (3×標準偏差)。検査項目（item_code、ライン）ごとにまとめたときだけ意味がある。項目をまたいでまとめた値は使わない"),
+])}
+"""
+    return {"mv_inspection_unit": unit, "mv_inspection_item": item}
+
+
+def metric_view_sql(catalog: str, schema: str) -> dict:
+    """メトリクスビューを作る SQL（名前 → CREATE OR REPLACE VIEW ... WITH METRICS）。"""
+    return {
+        name: f"CREATE OR REPLACE VIEW `{catalog}`.`{schema}`.`{name}`\nWITH METRICS\nLANGUAGE YAML\nAS $$\n{yaml}$$"
+        for name, yaml in metric_view_yaml(catalog, schema).items()
+    }
+
+
 # ---------------------------------------------------------------- Genie Agent
 
 
@@ -199,26 +362,26 @@ def _id(key: str) -> str:
 
 INSTRUCTION = """あなたは、架空の駆動ユニット DU シリーズ（機種 DU-100・DU-110・DU-120S・DU-130H）を作る架空の工場の、品質の振り返りを手伝うアシスタントです。日本語で答えます。
 
-テーブル：
-- gold_inspection_item：1行＝製造番号×検査項目×検査日時。unit_serial（製造番号）、proc（工程：sub サブユニット検査、asm 組立検査、eol 完成検査、out 出荷検査）、station_code、tester_id（検査したテスタ。例 E2-L02-T1）、plant_code、line_code（L01〜）、model（機種）、bearing_lot（ベアリングのロット）、item_code・item_name・unit、tested_at、attempt_no（検査の回次。NG の台をもう一度検査すると 2）、is_final（その台・ステーションの最後の回次）、first_value・first_judge（初回の値と判定。1＝NG）、retest_value・retest_judge、lower_limit・upper_limit。
-- gold_line_daily_yield：日×ライン×工程の直行率（回次 1 で総合判定が OK の台の割合）。
-- gold_item_cpk：ライン×工程×ステーション×テスタ×検査項目の、平均・標準偏差・Cpk・NG 率。
-- gold_ng_pareto：工程×検査項目の NG の件数（パレート）。
-- inspection_docs_summary：文書（検査規格書・検査機の校正記録・不具合報告書）の日本語の要約。
+テーブルとビュー：
+- mv_inspection_unit（メトリクスビュー、台の粒度）：台数 units、直行台数 first_pass_units、直行率 first_pass_yield（0〜1）、最終の合格率 final_pass_rate。直行は、集計の範囲で初回の判定に NG が1つもない台。直行率・合格率はこのビューの MEASURE() で出す。
+- mv_inspection_item（メトリクスビュー、明細の粒度）：検査数 inspections、初回 NG の件数 first_ng_count、NG 率 ng_rate（0〜1）、平均 mean_value、標準偏差 stddev_value、Cpk cpk。Cpk は検査項目（item_code、ライン）ごとにまとめたときだけ使う。
+- gold_inspection_item：1行＝製造番号×検査項目×検査日時。unit_serial、inspection_type（sub サブユニット検査、asm 組立検査、eol 完成検査、out 出荷検査）、inspection_process_code、tester_id（例 E2-L02-T1）、line_code、product_code・model・destination（品目マスタから）、bearing_lot、item_code・item_name・unit、tested_at、first_value・first_judge（初回の値と判定。1＝NG）、retest_value・retest_judge（最後の再検査）、retest_count、total_judge、lower_limit・upper_limit。値の分布や1台の履歴を見るときに使う。
+- product_master：品目マスタ（product_code、product_name、model、destination、project、category）。
+- inspection_docs：文書（検査規格書・検査機の校正記録・不具合報告書）の本文と日本語の要約。
 
 ボリューム docs：検査規格書（規格値の上下限）、検査機の校正記録（テスタごとの校正の日と結果）、不具合報告書。
 
 答え方：
 - 「なぜ」を聞かれたら、まずテーブルで事実（日時、ライン、テスタ、機種、ロット、数値）を確かめ、次に文書で理由を探し、文書の名前を添えて答える。
-- NG 率・直行率は % で示す。テスタやロットで差があるかは、同じ工程・同じ項目どうしで比べる。
+- NG 率・直行率は % で示す。テスタやロットで差があるかは、同じ検査の種類・同じ項目どうしで比べる。
 - 数値を推測しない。データにないことは「データにない」と言う。"""
 
 TABLE_DESCRIPTIONS = {
-    "gold_inspection_item": "製造番号×検査項目×検査日時の1表。全工程の検査の値・判定・規格値・テスタ・機種・ロットを持つ中心の表。",
-    "gold_line_daily_yield": "日×ライン×工程の直行率（回次 1 の総合判定が OK の台の割合）と台数。",
-    "gold_item_cpk": "ライン×工程×ステーション×テスタ×検査項目の平均・標準偏差・Cpk・NG 率。テスタの差を見るときに使う。",
-    "gold_ng_pareto": "工程×検査項目の初回 NG の件数と、全体に占める割合（パレート）。",
-    "inspection_docs_summary": "文書（PDF）を ai_parse_document と ai_query で日本語に要約した表。",
+    "gold_inspection_item": "製造番号×検査項目×検査日時の1表。値の分布、1台の全工程の結果を見るときに使う。",
+    "inspection_docs": "文書（PDF）の本文と、ai_query で作った日本語の要約。",
+    "mv_inspection_item": "メトリクスビュー（明細の粒度）：検査数・初回 NG の件数・NG 率・平均・標準偏差・Cpk。",
+    "mv_inspection_unit": "メトリクスビュー（台の粒度）：台数・直行台数・直行率・最終の合格率。",
+    "product_master": "品目マスタ：品目・機種・仕向け・プロジェクト・カテゴリ。",
 }
 
 SAMPLE_QUESTIONS = [
@@ -244,15 +407,15 @@ def build_definition(catalog: str, schema: str, docs_volume: str) -> dict:
     sqls = [
         (
             "テスタごとの、完成検査の出力軸トルクの NG 率（日ごと）",
-            f"SELECT date(tested_at) AS day, line_code, tester_id, count(*) AS n, "
-            f"round(avg(first_judge) * 100, 2) AS ng_pct, round(avg(first_value), 2) AS avg_value "
-            f"FROM {fq}.gold_inspection_item WHERE proc = 'eol' AND item_name LIKE '出力軸トルク%' "
+            f"SELECT day, line_code, tester_id, MEASURE(inspections) AS inspections, "
+            f"round(MEASURE(ng_rate) * 100, 2) AS ng_pct, round(MEASURE(mean_value), 2) AS mean_value "
+            f"FROM {fq}.mv_inspection_item WHERE inspection_type = 'eol' AND item_base_name = '出力軸トルク' "
             f"GROUP BY ALL ORDER BY day, line_code, tester_id",
         ),
         (
             "ラインごとの直行率",
-            f"SELECT day, line_code, proc, units, round(fpy * 100, 2) AS fpy_pct "
-            f"FROM {fq}.gold_line_daily_yield ORDER BY day, line_code, proc",
+            f"SELECT day, line_code, MEASURE(units) AS units, round(MEASURE(first_pass_yield) * 100, 2) AS fpy_pct "
+            f"FROM {fq}.mv_inspection_unit WHERE inspection_type = 'eol' GROUP BY ALL ORDER BY day, line_code",
         ),
     ]
     return {
@@ -321,7 +484,7 @@ def _field(name: str, expr: str | None = None) -> dict:
     return {"name": name, "expression": expr or f"`{name}`"}
 
 
-def _widget(name, dataset, fields, spec, pos, disaggregated=True) -> dict:
+def _widget(name, dataset, fields, spec, pos, disaggregated=False) -> dict:
     return {
         "widget": {
             "name": name,
@@ -337,44 +500,79 @@ def _widget(name, dataset, fields, spec, pos, disaggregated=True) -> dict:
     }
 
 
+def _filter(name, field, label, datasets, pos) -> dict:
+    """機種・仕向けの絞り込み。field を持つすべてのデータセットに効く。"""
+    return {
+        "widget": {
+            "name": name,
+            "queries": [
+                {
+                    "name": f"{name}_{ds}",
+                    "query": {"datasetName": ds, "fields": [_field(field)], "disaggregated": False},
+                }
+                for ds in datasets
+            ],
+            "spec": {
+                "version": 2,
+                "widgetType": "filter-multi-select",
+                "encodings": {
+                    "fields": [{"fieldName": field, "displayName": label, "queryName": f"{name}_{ds}"} for ds in datasets]
+                },
+                "frame": {"showTitle": True, "title": label},
+            },
+        },
+        "position": pos,
+    }
+
+
 def build_dashboard(catalog: str, schema: str) -> dict:
-    """品質の振り返りのダッシュボード（AI/BI、serialized_dashboard の中身）を作る。"""
+    """品質の振り返りのダッシュボード（AI/BI、serialized_dashboard の中身）を作る。
+
+    数字はメトリクスビュー2つから、値の分布は gold_inspection_item から引く。パレートの累積の割合は、
+    データセットの SQL の側で計算する（メトリクスビューには入れない）。
+    """
     fq = f"{catalog}.{schema}"
     datasets = [
-        {
-            "name": "ds_yield",
-            "displayName": "直行率",
-            "queryLines": [f"SELECT day, line_code, proc, units, fpy * 100 AS fpy_pct FROM {fq}.gold_line_daily_yield"],
-        },
+        {"name": "ds_unit", "displayName": "台の粒度（メトリクスビュー）", "asset_name": f"{fq}.mv_inspection_unit"},
+        {"name": "ds_item", "displayName": "明細の粒度（メトリクスビュー）", "asset_name": f"{fq}.mv_inspection_item"},
         {
             "name": "ds_pareto",
-            "displayName": "NG のパレート",
+            "displayName": "NG のパレート（累積の割合つき。全体）",
             "queryLines": [
-                f"SELECT concat(proc, ' ', item_name) AS item, ng_count FROM {fq}.gold_ng_pareto "
-                "ORDER BY ng_count DESC LIMIT 15"
+                "WITH ng AS (\n",
+                "  SELECT concat(inspection_type, ' ', item_base_name) AS item, MEASURE(first_ng_count) AS ng\n",
+                f"  FROM {fq}.mv_inspection_item GROUP BY ALL\n",
+                ")\n",
+                "SELECT item, ng, sum(ng) OVER (ORDER BY ng DESC, item ROWS UNBOUNDED PRECEDING) / sum(ng) OVER () AS cum_share\n",
+                "FROM ng WHERE ng > 0 ORDER BY ng DESC\n",
             ],
         },
         {
-            "name": "ds_tester",
-            "displayName": "テスタごとの NG 率",
+            "name": "ds_values",
+            "displayName": "L02 完成検査 E2 の出力軸トルク（値の分布）",
             "queryLines": [
-                f"SELECT date(tested_at) AS day, tester_id, avg(first_judge) * 100 AS ng_pct "
-                f"FROM {fq}.gold_inspection_item WHERE proc = 'eol' AND line_code = 'L02' "
-                "AND item_name LIKE '出力軸トルク%' GROUP BY ALL"
-            ],
-        },
-        {
-            "name": "ds_cpk",
-            "displayName": "Cpk の低い項目",
-            "queryLines": [
-                f"SELECT line_code, proc, station_code, tester_id, item_name, n, round(mean, 3) AS mean, "
-                f"round(cpk, 2) AS cpk, round(ng_rate * 100, 2) AS ng_pct FROM {fq}.gold_item_cpk "
-                "ORDER BY cpk ASC LIMIT 20"
+                "SELECT tested_at, tester_id, model, destination, first_value, lower_limit, upper_limit\n",
+                f"FROM {fq}.gold_inspection_item\n",
+                "WHERE line_code = 'L02' AND inspection_type = 'eol' AND inspection_process_code = 'E2' AND item_name LIKE '出力軸トルク%'\n",
             ],
         },
     ]
     q = {"type": "quantitative"}
     cat = {"type": "categorical"}
+    pct = {"type": "number-percent", "decimalPlaces": {"type": "exact", "places": 2}}
+
+    def counter(name, ds, measure, label, x, fmt=None):
+        enc = {"fieldName": f"measure({measure})", "displayName": label}
+        if fmt:
+            enc["format"] = fmt
+        return _widget(
+            name,
+            ds,
+            [_field(f"measure({measure})", f"MEASURE(`{measure}`)")],
+            {"version": 2, "widgetType": "counter", "encodings": {"value": enc}, "frame": {"showTitle": True, "title": label}},
+            {"x": x, "y": 2, "width": 2, "height": 3},
+        )
+
     layout = [
         {
             "widget": {
@@ -382,91 +580,111 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                 "multilineTextboxSpec": {
                     "lines": [
                         "## DU 検査の振り返り\n",
-                        "02章の Gold から作ったダッシュボード（Genie App Builder が使えない環境の代わり）。",
+                        "02章のメトリクスビュー（台の粒度・明細の粒度）と Gold の表から作ったダッシュボード（Genie App Builder が使えない環境の代わり）。",
                     ]
                 },
             },
-            "position": {"x": 0, "y": 0, "width": 6, "height": 2},
+            "position": {"x": 0, "y": 0, "width": 4, "height": 2},
         },
+        _filter("f_model", "model", "機種", ["ds_unit", "ds_item", "ds_values"], {"x": 4, "y": 0, "width": 1, "height": 2}),
+        _filter("f_dest", "destination", "仕向け", ["ds_unit", "ds_item", "ds_values"], {"x": 5, "y": 0, "width": 1, "height": 2}),
+        counter("c_units", "ds_unit", "units", "台数", 0),
+        counter("c_fpy", "ds_unit", "first_pass_yield", "直行率", 2, pct),
+        counter("c_ng", "ds_item", "first_ng_count", "初回 NG の件数", 4),
         _widget(
             "yield",
-            "ds_yield",
-            [_field("day"), _field("line_code"), _field("avg(fpy_pct)", "AVG(`fpy_pct`)")],
+            "ds_unit",
+            [_field("day"), _field("line_code"), _field("measure(first_pass_yield)", "MEASURE(`first_pass_yield`)")],
             {
                 "version": 3,
                 "widgetType": "line",
                 "encodings": {
                     "x": {"fieldName": "day", "scale": {"type": "temporal"}, "displayName": "日"},
-                    "y": {"fieldName": "avg(fpy_pct)", "scale": q, "displayName": "直行率 %"},
+                    "y": {"fieldName": "measure(first_pass_yield)", "scale": q, "displayName": "直行率", "format": pct},
                     "color": {"fieldName": "line_code", "scale": cat, "displayName": "ライン"},
                 },
-                "frame": {"showTitle": True, "title": "ラインごとの直行率（工程の平均）"},
+                "frame": {"showTitle": True, "title": "ラインごとの直行率（全検査の種類）"},
             },
-            {"x": 0, "y": 2, "width": 3, "height": 6},
-            disaggregated=False,
+            {"x": 0, "y": 5, "width": 3, "height": 6},
         ),
         _widget(
             "pareto",
             "ds_pareto",
-            [_field("item"), _field("sum(ng_count)", "SUM(`ng_count`)")],
+            [_field("item"), _field("sum(ng)", "SUM(`ng`)")],
             {
                 "version": 3,
                 "widgetType": "bar",
                 "encodings": {
-                    "x": {"fieldName": "item", "scale": cat, "displayName": "工程・項目"},
-                    "y": {"fieldName": "sum(ng_count)", "scale": q, "displayName": "NG の件数"},
+                    "x": {"fieldName": "item", "scale": {"type": "categorical", "sort": {"by": "y-reversed"}}, "displayName": "検査の種類・項目"},
+                    "y": {"fieldName": "sum(ng)", "scale": q, "displayName": "初回 NG の件数"},
                 },
-                "frame": {"showTitle": True, "title": "NG のパレート（上位15）"},
+                "frame": {"showTitle": True, "title": "NG のパレート（初回 NG の件数。全体）"},
             },
-            {"x": 3, "y": 2, "width": 3, "height": 6},
-            disaggregated=False,
+            {"x": 3, "y": 5, "width": 3, "height": 6},
+        ),
+        _widget(
+            "pareto_table",
+            "ds_pareto",
+            [_field("item"), _field("ng"), _field("cum_share")],
+            {
+                "version": 2,
+                "widgetType": "table",
+                "encodings": {
+                    "columns": [
+                        {"fieldName": "item", "displayName": "検査の種類・項目"},
+                        {"fieldName": "ng", "displayName": "初回 NG の件数"},
+                        {"fieldName": "cum_share", "displayName": "累積の割合", "format": pct},
+                    ]
+                },
+                "frame": {"showTitle": True, "title": "パレートの累積の割合（全体。機種・仕向けの絞り込みは効かない）"},
+            },
+            {"x": 0, "y": 18, "width": 3, "height": 5},
+            disaggregated=True,
         ),
         _widget(
             "tester",
-            "ds_tester",
-            [_field("day"), _field("tester_id"), _field("ng_pct")],
-            {
-                "version": 3,
-                "widgetType": "bar",
-                "encodings": {
-                    "x": {"fieldName": "day", "scale": cat, "displayName": "日"},
-                    "y": {"fieldName": "ng_pct", "scale": q, "displayName": "NG 率 %"},
-                    "color": {"fieldName": "tester_id", "scale": cat, "displayName": "テスタ"},
-                },
-                "mark": {"layout": "group"},
-                "frame": {"showTitle": True, "title": "L02 完成検査 出力軸トルクの NG 率（テスタごと）"},
-            },
-            {"x": 0, "y": 8, "width": 3, "height": 6},
-        ),
-        _widget(
-            "cpk",
-            "ds_cpk",
+            "ds_item",
             [
-                _field(c)
-                for c in ("line_code", "proc", "station_code", "tester_id", "item_name", "n", "mean", "cpk", "ng_pct")
+                _field("tester_id"),
+                _field("item_name"),
+                _field("measure(inspections)", "MEASURE(`inspections`)"),
+                _field("measure(ng_rate)", "MEASURE(`ng_rate`)"),
+                _field("measure(mean_value)", "MEASURE(`mean_value`)"),
+                _field("measure(cpk)", "MEASURE(`cpk`)"),
             ],
             {
                 "version": 2,
                 "widgetType": "table",
                 "encodings": {
                     "columns": [
-                        {"fieldName": f, "displayName": n}
-                        for f, n in (
-                            ("line_code", "ライン"),
-                            ("proc", "工程"),
-                            ("station_code", "ステーション"),
-                            ("tester_id", "テスタ"),
-                            ("item_name", "項目"),
-                            ("n", "件数"),
-                            ("mean", "平均"),
-                            ("cpk", "Cpk"),
-                            ("ng_pct", "NG 率 %"),
-                        )
+                        {"fieldName": "tester_id", "displayName": "テスタ"},
+                        {"fieldName": "item_name", "displayName": "項目"},
+                        {"fieldName": "measure(inspections)", "displayName": "検査数"},
+                        {"fieldName": "measure(ng_rate)", "displayName": "NG 率", "format": pct},
+                        {"fieldName": "measure(mean_value)", "displayName": "平均"},
+                        {"fieldName": "measure(cpk)", "displayName": "Cpk"},
                     ]
                 },
-                "frame": {"showTitle": True, "title": "Cpk の低い項目（上位20）"},
+                "frame": {"showTitle": True, "title": "テスタの比較（テスタ×検査項目。Cpk は項目ごとの値）"},
             },
-            {"x": 3, "y": 8, "width": 3, "height": 6},
+            {"x": 0, "y": 11, "width": 3, "height": 7},
+        ),
+        _widget(
+            "values",
+            "ds_values",
+            [_field("tested_at"), _field("first_value"), _field("tester_id")],
+            {
+                "version": 3,
+                "widgetType": "scatter",
+                "encodings": {
+                    "x": {"fieldName": "tested_at", "scale": {"type": "temporal"}, "displayName": "検査の日時"},
+                    "y": {"fieldName": "first_value", "scale": q, "displayName": "出力軸トルク N·m"},
+                    "color": {"fieldName": "tester_id", "scale": cat, "displayName": "テスタ"},
+                },
+                "frame": {"showTitle": True, "title": "値の分布：L02 完成検査 E2 の出力軸トルク（テスタごと）"},
+            },
+            {"x": 3, "y": 11, "width": 3, "height": 7},
+            disaggregated=True,
         ),
     ]
     return {
