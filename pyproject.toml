@@ -9,6 +9,7 @@ dependencies = ["numpy>=1.26", "pandas>=2.1", "pyarrow>=14"]  # Databricks の�
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 spark = ["cloudpickle>=3"]  # synth_spark（Databricks に入っている）
+docs = ["plutoprint>=0.9", "pypdf>=4"]  # 文書の PDF を作る（docs.py）・ページを数える（テスト）
 
 [build-system]
 requires = ["hatchling"]
