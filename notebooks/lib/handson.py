@@ -568,7 +568,7 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                 f"  FROM {fq}.mv_inspection_item GROUP BY ALL\n",
                 ")\n",
                 "SELECT item, ng, sum(ng) OVER (ORDER BY ng DESC, item ROWS UNBOUNDED PRECEDING) / sum(ng) OVER () AS cum_share\n",
-                "FROM ng WHERE ng > 0 ORDER BY ng DESC\n",
+                "FROM ng WHERE ng > 0 ORDER BY ng DESC, item\n",
             ],
         },
         {
