@@ -22,18 +22,18 @@ EXECUTE IMMEDIATE
   'COPY INTO bronze_inspection_header FROM (
      SELECT unit_serial, inspection_type, inspection_process_code, tester_id, plant_code, line_code, product_code,
             bearing_lot, tested_at, total_judge, retest_count, updated_at,
-            regexp_extract(_metadata.file_path, ''day=([0-9-]+)'', 1) AS day,
+            regexp_extract(_metadata.file_path, \'day=([0-9-]+)\', 1) AS day,
             _metadata.file_path AS _file_path, current_timestamp() AS _ingested_at
-     FROM ''/Volumes/' || :catalog || '/' || :schema || '/landing/inspection_header/'')
+     FROM \'/Volumes/' || :catalog || '/' || :schema || '/landing/inspection_header/\')
    FILEFORMAT = ' || :data_format || '
-   FORMAT_OPTIONS (''header'' = ''true'', ''inferSchema'' = ''false'')';
+   FORMAT_OPTIONS (\'header\' = \'true\', \'inferSchema\' = \'false\')';
 
 EXECUTE IMMEDIATE
   'COPY INTO bronze_inspection_item FROM (
      SELECT unit_serial, inspection_type, inspection_process_code, item_code, tested_at, first_value, first_judge,
             retest_value, retest_judge, updated_at,
-            regexp_extract(_metadata.file_path, ''day=([0-9-]+)'', 1) AS day,
+            regexp_extract(_metadata.file_path, \'day=([0-9-]+)\', 1) AS day,
             _metadata.file_path AS _file_path, current_timestamp() AS _ingested_at
-     FROM ''/Volumes/' || :catalog || '/' || :schema || '/landing/inspection_item/'')
+     FROM \'/Volumes/' || :catalog || '/' || :schema || '/landing/inspection_item/\')
    FILEFORMAT = ' || :data_format || '
-   FORMAT_OPTIONS (''header'' = ''true'', ''inferSchema'' = ''false'')';
+   FORMAT_OPTIONS (\'header\' = \'true\', \'inferSchema\' = \'false\')';
