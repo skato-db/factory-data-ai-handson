@@ -65,8 +65,16 @@ TABLES = {
     "docs_limits": "inspection_docs_limits",  # 03章：検査規格書から抜き出した規格値
 }
 
-#: 02章のパイプラインのソース（リポジトリの中の相対パス）
-PIPELINE_SQL = os.path.join("notebooks", "pipeline", "inspection_pipeline.sql")
+#: 02章の SQL（リポジトリの中の相対パス）。この順に流す。04章のジョブも、同じファイルを SQL のタスクにする
+SQL_STEPS = [
+    ("bronze", os.path.join("notebooks", "sql", "1_bronze.sql")),  # COPY INTO：新しいファイルだけを追記
+    ("silver", os.path.join("notebooks", "sql", "2_silver.sql")),  # MERGE：キーごとに最新の行。マスタ2本
+    ("gold", os.path.join("notebooks", "sql", "3_gold.sql")),  # CREATE OR REPLACE TABLE：Gold の1表
+    ("rt", os.path.join("notebooks", "sql", "4_rt.sql")),  # CREATE OR REPLACE TABLE：05章の RT 専用の表
+]
+
+#: 付録 A4 のパイプライン（Lakeflow Spark Declarative Pipelines の Python）のソース
+APPENDIX_PIPELINE = os.path.join("notebooks", "appendix", "sdp", "inspection_pipeline.py")
 
 #: 文書の PDF の置き場所（リポジトリの中の相対パス）。00_setup がボリュームにコピーする
 DOCS_DIR = os.path.join("docs", "pdf")
@@ -116,8 +124,9 @@ def derived(cfg: dict, email: str) -> dict:
         "job_name": f"{NAME_PREFIX}-{schema}",
         "agent_name": f"DU 検査データ アシスタント（{schema}）",
         "dashboard_name": f"DU 検査の振り返り（{schema}）",
-        # 02章のパイプライン（Bronze → Silver → Gold）
-        "pipeline_name": f"{NAME_PREFIX}-pipeline-{schema}",
+        # 付録 A4 のパイプラインと、その表を作るスキーマ（本編とは分ける）
+        "pipeline_name": f"{NAME_PREFIX}-sdp-{schema}",
+        "sdp_schema": f"{schema}_sdp",
     }
 
 
@@ -193,11 +202,26 @@ def percentile(values: list[float], q: float) -> float:
     return xs[lo] + (xs[hi] - xs[lo]) * (pos - lo)
 
 
-# ---------------------------------------------------------------- 02章のパイプライン
+# ---------------------------------------------------------------- 02章の SQL と、付録 A4 のパイプライン
+
+
+def sql_statements(text: str) -> list[str]:
+    """SQL のファイルの中身を、文ごとに分ける（行の終わりの ; で区切る。-- のコメントだけの行は除く）。"""
+    out, cur = [], []
+    for line in text.splitlines():
+        if not cur and (not line.strip() or line.strip().startswith("--")):
+            continue
+        cur.append(line)
+        if line.rstrip().endswith(";"):
+            out.append("\n".join(cur).rstrip().rstrip(";"))
+            cur = []
+    if any(x.strip() and not x.strip().startswith("--") for x in cur):
+        out.append("\n".join(cur))
+    return out
 
 
 def pipeline_spec(name: str, catalog: str, schema: str, source_file: str, landing: str, data_format: str) -> dict:
-    """02章のパイプラインの設定（Pipelines API の本文）。source_file はワークスペースの中のパス（/Workspace を外したもの）。"""
+    """付録 A4 のパイプラインの設定（Pipelines API の本文）。source_file はワークスペースの中のパス（/Workspace を外したもの）。"""
     return {
         "name": name,
         "catalog": catalog,
@@ -208,7 +232,7 @@ def pipeline_spec(name: str, catalog: str, schema: str, source_file: str, landin
         "channel": "CURRENT",
         "root_path": os.path.dirname(source_file),  # パイプラインの画面で、このフォルダのファイルが見える
         "libraries": [{"file": {"path": source_file}}],
-        "configuration": {"landing": landing, "data_format": data_format},  # SQL の ${landing}・${data_format}
+        "configuration": {"landing": landing, "data_format": data_format},  # spark.conf.get("landing") などで読む
     }
 
 

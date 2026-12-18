@@ -53,3 +53,12 @@ def test_images_exist():
         for part in text.split("](./images/")[1:]:
             name = part.split(")")[0]
             assert (p.parent / "images" / name).exists(), f"{p.name}: {name}"
+
+
+def test_markdown_did_not_end_up_in_code_cells():
+    """%md の見出しの行が抜けて、説明の文がコードのセルになっていないこと。"""
+    for p in _notebooks():
+        nb, _ = _text(p)
+        for c in nb["cells"]:
+            if c["cell_type"] == "code" and c["source"]:
+                assert not c["source"][0].startswith("## "), f"{p.name}: {c['source'][0][:40]}"

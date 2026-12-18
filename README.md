@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 00 | `00_setup` | 設定を入れ、自分のスキーマ・ボリュームを作り、合成の検査データを作って置く | 15分 |
 | 01 | `01_extraction_overview` | 工場のデータを入れる方式の整理と選び方（読むだけ） | 15分 |
-| 02 | `02_autoloader_medallion` | 検査結果のファイルを Auto Loader で取り込み、Bronze → Silver → Gold（製造番号×検査項目×検査日時の1表、直行率・Cpk・NG のパレート） | 35分 |
+| 02 | `02_autoloader_medallion` | 検査結果のファイルを SQL（COPY INTO・MERGE INTO）で増分に取り込み、Bronze → Silver → Gold（製造番号×検査項目×検査日時の1表）にし、メトリクスビューで直行率・NG 率・Cpk を定義する | 35分 |
 | 03 | `03_docs_ai` | 検査規格書・検査機の校正記録・不具合報告書の PDF を `ai_parse_document` と `ai_query` で読み、規格値をマスタと突き合わせる | 15分 |
 | 04 | `04_jobs_schedule` | 02と03を Lakeflow Jobs でつなぎ、毎朝自動で流す | 15分 |
 | 05 | `05_lakehouse_rt` | **Lakehouse//RT**（Public Preview）で、製造番号やラインで絞った照会を1秒未満で返し、サーバーレスと速さを比べる | 25分 |
@@ -26,7 +26,7 @@
 | 08 | `08_rag_next` | RAG エージェント（別の教材への案内） | 5分 |
 | 99 | `99_cleanup` | 自分で作ったものを片付ける | 3分 |
 
-付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章を SDP のパイプラインにする。
+付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章と同じ表を Lakeflow Spark Declarative Pipelines（Python）で作る。
 
 各機能の状態は [docs/feature-status.md](docs/feature-status.md) にあります。
 
