@@ -5,7 +5,7 @@
 ## 方針
 
 - 骨格は車両データ版（[vehicle-data-ai-handson](https://github.com/skato-db/vehicle-data-ai-handson)）と同じにする：`00_setup` で設定を入れ、受講者ごとのスキーマ・ボリューム・ジョブ・Genie Agent・ダッシュボードはノートブックが冪等に作り、`99_cleanup` で消す。共有のもの（カタログ、外部ロケーション、Lakehouse//RT のウェアハウス）は管理者が用意する。AWS 前提。
-- 題材は架空の駆動ユニット DU シリーズ（`DU-100`・`DU-110`・`DU-120S`・`DU-130H`）を作る、架空の工場（`P01`〜）とライン（`L01`〜。既定は4本）。題材は製造設備（PLC など）のデータではなく、製品そのものと、その検査機（テスタ）が出すデータ。工程はサブユニット検査（`sub`）、組立検査（`asm`）、完成検査（`eol`）、出荷検査（`out`）。表はヘッダー・明細・検査項目マスタの3本にし、工程は列で区別する（[data-design.md](data-design.md)）。
+- 題材は架空の駆動ユニット DU シリーズ（`DU-100`・`DU-110`・`DU-120S`・`DU-130H`）を作る、架空の工場（`P01`〜）とライン（`L01`〜。既定は4本）。題材は製造設備（PLC など）のデータではなく、製品そのものと、その検査機（テスタ）が出すデータ。工程はサブユニット検査（`sub`）、組立検査（`asm`）、完成検査（`eol`）、出荷検査（`out`）。表はヘッダー・明細・検査項目マスタ・品目マスタの4本にし、検査の種類は列で区別する（[data-design.md](data-design.md)）。
 - データは、工場の検査システムが毎日出す CSV と同じ形の合成データ。テーブル・列・値はすべて架空の名前で、元の名前をリポジトリに書かない（[README](../README.md) の「実データを入れないための仕組み」）。
 - 合成データはリポジトリにコミットしない。`00_setup` が `src/factory_handson/synth.py` で CSV か Parquet のファイルを作り、受講者のボリュームに書く。表には直接書かず、02章でそのファイルを Auto Loader で増分に取り込む。規模は `s`（約10 MB）から `tb`（CSV で約1 TB）まで選べ、`m` 以上は Spark で並列に作る（車両版は `data/seed` をコミットしてコピーしていた。ここが一番大きな違い）。
 - 文書（検査規格書・検査機の校正記録・不具合報告書の PDF）は合成したものをコミットしてよい。置き場所は `docs/pdf/<種類>/<名前>.pdf`（種類は `spec`・`calibration`・`defect`。ノートブックは `handson.DOCS_DIR` から読む）。`00_setup` がボリュームにコピーする。
@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 00 `00_setup` | 00 `00_setup` | 走行データのコピーをやめ、合成データを作って書く。入力欄に `rt_warehouse_id`、`data_size`（規模）、`data_format`（CSV か Parquet）を足す。同じ設定で作ったデータがあれば作り直さない（作り直すと、Auto Loader が新しいファイルとして読み直すため） | Unity Catalog のボリューム（GA） |
 | 01 `01_extraction_overview` | 01 `01_extraction_overview` | 方式の表を工場向けにする：検査機 → MES の DB → 毎日の CSV（いまの形）、DB の CDC、Federation、検査機の PC からの直接送信 | （読むだけ）Lakeflow Connect の SQL Server（GA）など |
-| 02 `02_autoloader_medallion` | 02 `02_autoloader_medallion` | 1日1ファイルの走行サマリー → ヘッダー・明細・検査項目マスタ（3本）。1つの書き方で全部の表を取り込む。Silver で、元のシステムの出力の癖を直す（再検査の行、数値でない測定値、`NULL` の文字列）。Gold は、全工程を「製造番号 × 検査項目 × 検査日時」で1表にまとめた `gold_inspection_item`（初回と再検査の値・判定、規格の上下限、検査の回次、最終検査のフラグ）。推移図はこの表だけを読み、直行率・Cpk・NG のパレートもこの表の上に作る | Auto Loader（GA）、ストリーミングテーブル・マテリアライズドビュー（GA）、`try_cast`（GA） |
+| 02 `02_autoloader_medallion` | 02 `02_autoloader_medallion` | 1日1ファイルの走行サマリー → ヘッダー・明細・検査項目マスタ・品目マスタ（4本）。1つの書き方で全部の表を取り込む。Silver で、元のシステムの出力の癖を直す（再検査の行、数値でない測定値、`NULL` の文字列）。Gold は、全工程を「製造番号 × 検査項目 × 検査日時」で1表にまとめた `gold_inspection_item`（初回と再検査の値・判定、再検査の回数、規格の上下限、品目マスタの機種・仕向け）。推移図はこの表だけを読み、直行率・NG 率・Cpk は、この表の上のメトリクスビュー2つ（台の粒度・明細の粒度）で定義する | Auto Loader（GA）、ストリーミングテーブル・マテリアライズドビュー（GA）、`try_cast`（GA） |
 | 03 `03_spec_docs_ai` | 03 `03_docs_ai` | 仕様書 → 検査規格書・検査機の校正記録・不具合報告書。規格値（上下限）を抜き出し、マスタと突き合わせる | `ai_parse_document`（GA）、`ai_query`（GA）、`ai_extract`（GA） |
 | 04 `04_jobs_schedule` | 04 `04_jobs_schedule` | 翌日分の CSV を置いて増分を流す。翌日分から NG が増え始める仕込みを、ここで見せる | Lakeflow Jobs のスケジュール（GA）、ファイル到着のトリガー（GA、紹介だけ） |
 | 05 `05_mdf4_impulse` | **05 `05_lakehouse_rt`（新しい章）** | MDF4 と impulse は外す（走行データ固有）。代わりに Lakehouse//RT で、製造番号やラインで絞った `SELECT` を1秒未満で返す | **Lakehouse//RT（Public Preview）**、Statement Execution API（GA）、liquid clustering（GA）、`system.query.history` |

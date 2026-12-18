@@ -15,8 +15,10 @@ from factory_handson import synth
 # ワーカーにこのパッケージを入れなくても動くように、関数を中身ごと送る
 cloudpickle.register_pickle_by_value(synth)
 
-RESULT_SCHEMA = ", ".join(f"{c} string" for c in synth.RESULT_COLS + ["day"])
-MEASURE_SCHEMA = ", ".join(f"{c} string" for c in synth.MEASURE_COLS + ["day"])
+SCHEMAS = {
+    "header": ", ".join(f"{c} string" for c in synth.HEADER_COLS + ["day"]),
+    "item": ", ".join(f"{c} string" for c in synth.ITEM_COLS + ["day"]),
+}
 
 
 def _writer(df, fmt: str):
@@ -25,7 +27,7 @@ def _writer(df, fmt: str):
 
 
 def write_spark(spark, cfg: synth.Config, landing: str, future: str, fmt: str = "csv") -> dict:
-    """landing（最初の日数分とマスタ）と future（翌日以降）に書き、行数の見積もりを返す。
+    """landing（最初の日数分と2つのマスタ）と future（翌日以降）に書き、行数の見積もりを返す。
 
     landing・future はボリュームのパス（例 /Volumes/<カタログ>/<スキーマ>/landing）。
     同じ設定からは同じ値になるが、ファイルの名前は書くたびに変わる。取り込んだあとに書き直すと、
@@ -33,25 +35,23 @@ def write_spark(spark, cfg: synth.Config, landing: str, future: str, fmt: str = 
     """
     assert fmt in synth.FORMATS, fmt
     it = synth.items(cfg)
-    spark.createDataFrame(synth.master_frame(cfg).astype(str)).coalesce(1).write.mode("overwrite").format(
-        fmt
-    ).option("header", True).save(f"{landing}/item_master")
+    for name, frame in (("item_master", synth.master_frame(cfg)), ("product_master", synth.product_frame())):
+        spark.createDataFrame(frame.astype(str)).coalesce(1).write.mode("overwrite").format(fmt).option(
+            "header", True
+        ).save(f"{landing}/{name}")
     for root, lo, hi in ((landing, 0, cfg.days), (future, cfg.days, cfg.days + cfg.future_days)):
         keys = synth.chunk_keys(cfg, lo, hi)
         if not keys:
             continue
         spec = spark.createDataFrame(keys, "di int, li int, shard int").repartition(len(keys))
-        for table, name, schema in (
-            ("result", "inspection_result", RESULT_SCHEMA),
-            ("measure", "inspection_measure", MEASURE_SCHEMA),
-        ):
+        for table, name in synth.TABLES.items():
 
             def gen(batches, table=table, lo=lo, hi=hi):
                 for b in batches:
                     for di, li, s in b.itertuples(index=False):
                         yield synth.rows_for(cfg, table, (int(di), int(li), int(s)), lo, hi, it).astype(str)
 
-            _writer(spec.mapInPandas(gen, schema), fmt).save(f"{root}/{name}")
+            _writer(spec.mapInPandas(gen, SCHEMAS[table]), fmt).save(f"{root}/{name}")
     return {"config": synth.config_dict(cfg), "format": fmt, "estimate": synth.estimate(cfg)}
 
 
