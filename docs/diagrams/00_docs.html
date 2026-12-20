@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- 00章の図「文書の PDF と検査データのつながり、このハンズオンで見つけること（問い）」。dev/render_diagrams.sh で notebooks/images/00_docs.png にする。中身の正は docs/data-design.md。答えは書かない -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="height" content="860">
+<link rel="stylesheet" href="style.css">
+<style>
+  .lbl { font-size: 15px; font-weight: 700; color: #5A6B7B; margin: 0 0 8px; }
+  .links { display: grid; grid-template-columns: 640px 70px 1fr; row-gap: 8px; align-items: stretch; }
+  .doc { border: 2px solid #8795A1; background: #F4F6F8; border-radius: 10px; padding: 7px 12px; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; justify-content: center; }
+  .doc b { font-size: 17px; }
+  .doc code { font-size: 14.5px; color: #3C4A57; font-family: inherit; }
+  .doc.eng { background: #EEF1F4; border-style: dashed; }
+  .ar { display: flex; align-items: center; color: #5A6B7B; font-weight: 700; }
+  .ar::before { content: ""; flex: 1; height: 3px; background: #5A6B7B; }
+  .ar::after { content: "▶"; font-size: 14px; }
+  .key { border: 2px solid #2F6FB3; background: #E8F1FB; border-radius: 10px; padding: 9px 14px; font-size: 16px; line-height: 1.5; display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .key code { font-weight: 700; color: #1F4F86; font-size: 14px; }
+  .ch { margin-left: 4px; }
+  hr { border: 0; border-top: 1px solid #D5DCE2; margin: 16px 0 12px; }
+  .qs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .q { border: 2px solid #C0392B; background: #FFF8F7; border-radius: 12px; padding: 10px 14px; }
+  .q .n { display: inline-block; width: 26px; height: 26px; border-radius: 13px; background: #C0392B; color: #fff; font-weight: 700; text-align: center; line-height: 26px; margin-right: 6px; }
+  .q .t { font-size: 17px; font-weight: 700; line-height: 1.5; }
+  .q .h { font-size: 14.5px; color: #3C4A57; margin-top: 4px; }
+  .q.wide { grid-column: 1 / 3; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>文書の PDF は検査データのどこと結び付くか</h1>
+  <div class="lbl">左：文書（合成。リポジトリの docs/pdf/）　右：検査データの列や、文書どうしをつなぐ番号</div>
+  <div class="links">
+    <div class="doc"><b>検査規格書</b><code>QS-101〜QS-104（検査の種類ごとに1本）</code></div><div class="ar"></div>
+    <div class="key"><span>検査の種類 <code>inspection_type</code>・項目名、検査項目マスタの規格の上下限。図面番号・工程番号</span></div>
+
+    <div class="doc"><b>校正記録</b><code>CAL-2026-11（台帳）・CC-2611-004（証明書）・CAL-2026-1104（作業記録票）</code></div><div class="ar"></div>
+    <div class="key"><span>テスタ <code>tester_id</code>・測定器の管理番号（作業記録票は手書きのスキャン風）</span></div>
+
+    <div class="doc"><b>不具合報告書</b><code>DR-2026-111〜DR-2026-113</code></div><div class="ar"></div>
+    <div class="key"><span>ライン <code>line_code</code>・機種 <code>model</code>・検査項目・関連する文書の番号</span></div>
+
+    <div class="doc"><b>4M 変更連絡書</b><code>4M-2026-031</code></div><div class="ar"></div>
+    <div class="key"><span>ライン <code>line_code</code>・部品のロット <code>bearing_lot</code></span></div>
+
+    <div class="doc eng"><b>工作図</b><code>DW-DU-1000 改D（組立図）・DW-DU-1040 改B（部品図）</code></div><div class="ar"></div>
+    <div class="key"><span>組立検査の「隙間」の寸法と公差・設計変更の番号（ECN）</span></div>
+
+    <div class="doc eng"><b>QC工程表・工程 FMEA</b><code>QC-DU-01 rev3・PF-DU-01 rev4</code></div><div class="ar"></div>
+    <div class="key"><span>工程番号 OP00〜OP70（検査工程ごと）・管理項目・不具合報告書の番号</span></div>
+  </div>
+  <div class="lbl" style="margin-top:8px; font-weight:400">点線の3種類は付録 A5 で読みます。ほかは 03章（ai_parse_document）と 07章（Genie Agent）で読みます。</div>
+
+  <hr>
+  <h1 style="font-size:24px; margin-bottom:12px">このハンズオンで確かめる問い（答えは後の章で）</h1>
+  <div class="qs">
+    <div class="q"><div class="t"><span class="n">1</span>翌日分が届くと、完成検査の NG が増える。ライン全体で増えたのか、どこかに偏っているのか？<span class="ch">04・07章</span></div>
+      <div class="h">手がかり：<code>tester_id</code> ごとの推移、校正記録、不具合報告書</div></div>
+    <div class="q"><div class="t"><span class="n">2</span>振動レベルがばらつくユニットに、共通するものは何か？<span class="ch">07章</span></div>
+      <div class="h">手がかり：<code>bearing_lot</code>、4M 変更連絡書</div></div>
+    <div class="q"><div class="t"><span class="n">3</span>出荷検査の外観の NG はどの製品に多いか？<span class="ch">06章</span></div>
+      <div class="h">手がかり：品目マスタの <code>model</code>、不具合報告書</div></div>
+    <div class="q"><div class="t"><span class="n">4</span>NG は少なくても、同じ項目の値の分布はテスタによって違うか？<span class="ch">06・07章</span></div>
+      <div class="h">手がかり：テスタごとの平均と分布、校正の台帳</div></div>
+    <div class="q wide"><div class="t"><span class="n">5</span>検査規格書・工作図・QC工程表・検査項目マスタの規格の上下限は、すべて同じか？<span class="ch">03章・付録 A5</span></div>
+      <div class="h">手がかり：規格書と検査項目マスタの突き合わせ、改訂の履歴、工程 FMEA の処置</div></div>
+  </div>
+</div>
+</body>
+</html>

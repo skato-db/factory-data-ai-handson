@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- 00章の図「1台の検査でできる行と、4本の表のつながり」。dev/render_diagrams.sh で notebooks/images/00_tables.png にする。中身の正は docs/data-design.md（値は説明用の架空の例） -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="height" content="830">
+<link rel="stylesheet" href="style.css">
+<style>
+  .lbl { font-size: 15px; font-weight: 700; color: #5A6B7B; margin: 0 0 8px; }
+  .story { display: grid; grid-template-columns: 330px 1fr; gap: 18px; align-items: start; }
+  .unit { border: 2px solid #D98E04; background: #FFF6E6; border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.6; }
+  .unit b { font-size: 18px; }
+  .unit .step { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #D9B36A; }
+  table { border-collapse: collapse; font-size: 14px; width: 100%; background: #fff; }
+  th, td { border: 1px solid #B9C3CC; padding: 3px 7px; text-align: left; white-space: nowrap; }
+  th { background: #EEF1F4; font-family: monospace; font-weight: 700; font-size: 13px; }
+  td { font-family: monospace; font-size: 13.5px; }
+  td.ng { color: #C0392B; font-weight: 700; }
+  td.re { background: #FFF1C9; }
+  .tname { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+  .tname small { font-weight: 400; font-size: 14px; color: #5A6B7B; }
+  .gap { height: 12px; }
+  .er { display: grid; grid-template-columns: minmax(0,1fr) 150px minmax(0,1fr) 150px minmax(0,1fr); align-items: center; margin-top: 4px; }
+  .t { border: 2px solid #1B2A3A; border-radius: 10px; background: #fff; }
+  .t h3 { margin: 0; font-size: 17px; padding: 6px 10px; background: #1B2A3A; color: #fff; border-radius: 7px 7px 0 0; font-family: monospace; }
+  .t h3 small { font-family: "BIZ UDPGothic", sans-serif; font-weight: 400; font-size: 13px; color: #D5DCE2; margin-left: 6px; }
+  .t .g { font-size: 13px; color: #5A6B7B; padding: 4px 10px 0; }
+  .t ul { margin: 0; padding: 4px 10px 8px 26px; font-size: 13.5px; line-height: 1.5; font-family: monospace; }
+  .t ul li.k { font-weight: 700; color: #2F6FB3; }
+  .rel { text-align: center; font-size: 13px; color: #3C4A57; line-height: 1.4; }
+  .rel .ln { height: 3px; background: #5A6B7B; margin: 4px 0; position: relative; }
+  .rel b { font-size: 14px; }
+  .gold { border: 2px dashed #8795A1; border-radius: 12px; padding: 14px 18px; font-size: 16px; color: #3C4A57; align-self: center; line-height: 1.6; }
+  .vrel { display: flex; align-items: center; gap: 10px; font-size: 13px; white-space: nowrap; color: #3C4A57; height: 62px; padding-left: 40px; }
+  .vrel .vln { width: 3px; align-self: stretch; background: #5A6B7B; }
+  .vrel b { font-size: 14px; }
+  hr { border: 0; border-top: 1px solid #D5DCE2; margin: 16px 0 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>1台が検査を通ると、ヘッダー1行と明細（項目の数の行）ができる</h1>
+  <div class="lbl">例：ライン L02 の1台が完成検査の工程 E2 をテスタ E2-L02-T1 で通る（値は説明用の架空の例）</div>
+  <div class="story">
+    <div class="unit">
+      <b>製造番号 U0226110400123</b><br>機種 DU-120S（品目 DU120S-EU1）
+      <div class="step">① 初回：3項目を測る<br>出力軸トルクだけ規格の外 → <b style="font-size:15px;color:#C0392B">NG</b></div>
+      <div class="step">② 30分後：同じテスタで、NG の項目だけを再検査 → OK</div>
+      <div class="step">③ 再検査の結果を入れた行は、翌日のファイルにもう一度届く（02章で直す）</div>
+    </div>
+    <div>
+      <div class="tname">inspection_header <small>ヘッダー：1台 × 1検査工程で1行</small></div>
+      <table>
+        <tr><th>unit_serial</th><th>inspection_type</th><th>inspection_process_code</th><th>tester_id</th><th>line_code</th><th>product_code</th><th>bearing_lot</th><th>total_judge</th><th>retest_count</th></tr>
+        <tr><td>U0226110400123</td><td>eol</td><td>E2</td><td>E2-L02-T1</td><td>L02</td><td>DU120S-EU1</td><td>LB-1137</td><td>0</td><td class="re">1</td></tr>
+      </table>
+      <div class="gap"></div>
+      <div class="tname">inspection_item <small>明細：1台 × 1検査工程 × 1項目で1行。初回と最後の再検査を1行に並べる</small></div>
+      <table>
+        <tr><th>unit_serial</th><th>inspection_process_code</th><th>item_code</th><th>first_value</th><th>first_judge</th><th>retest_value</th><th>retest_judge</th></tr>
+        <tr><td>U0226110400123</td><td>E2</td><td>E2-000（出力軸トルク1）</td><td>263.4</td><td class="ng">1</td><td class="re">258.9</td><td class="re">0</td></tr>
+        <tr><td>U0226110400123</td><td>E2</td><td>E2-001（振動レベル1）</td><td>61.2</td><td>0</td><td>NULL</td><td>NULL</td></tr>
+        <tr><td>U0226110400123</td><td>E2</td><td>E2-002（絶縁抵抗1）</td><td>512</td><td>0</td><td>NULL</td><td>NULL</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <hr>
+  <div class="lbl">4本の表のつながり（太字の青がつなぐ列）</div>
+  <div class="er">
+    <div class="t"><h3>product_master<small>品目マスタ</small></h3><div class="g">1行＝1品目（32行）</div>
+      <ul><li class="k">product_code</li><li>model（機種）</li><li>destination（仕向け）</li><li>project・category</li></ul></div>
+    <div class="rel"><b>1 : 多</b><div class="ln"></div>product_code</div>
+    <div class="t"><h3>inspection_header<small>ヘッダー</small></h3><div class="g">1行＝1台 × 1検査工程</div>
+      <ul><li class="k">unit_serial</li><li class="k">inspection_type</li><li class="k">inspection_process_code</li><li>tester_id・line_code</li><li>bearing_lot・total_judge</li></ul></div>
+    <div class="rel"><b>1 : 多</b><div class="ln"></div>製造番号・検査の種類・<br>検査工程の3列</div>
+    <div class="t"><h3>inspection_item<small>明細</small></h3><div class="g">1行＝＋1検査項目</div>
+      <ul><li class="k">（ヘッダーと同じ3列）</li><li class="k">item_code</li><li>first_value・first_judge</li><li>retest_value・retest_judge</li></ul></div>
+  </div>
+  <div class="er" style="margin-top:0">
+    <div></div><div></div><div></div><div></div>
+    <div class="vrel"><div class="vln"></div><div><b>多 : 1</b>　ライン・検査の種類・検査工程・item_code<br>（ラインはヘッダーから取る）</div></div>
+    <div class="gold" style="grid-column: 1 / 4">02章で、この4本をつないで「製造番号 × 検査項目 × 検査日時」の1表（Gold）にし、直行率・NG 率・Cpk を定義します。</div><div></div>
+    <div class="t"><h3>item_master<small>検査項目マスタ</small></h3><div class="g">1行＝ライン × 検査工程 × 項目</div>
+      <ul><li>item_name（項目名）・unit</li><li>lower_limit・upper_limit（規格）</li></ul></div>
+  </div>
+</div>
+</body>
+</html>
