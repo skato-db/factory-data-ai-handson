@@ -1,0 +1,652 @@
+{
+ "datasets": [
+  {
+   "name": "ds_mv",
+   "displayName": "検査の指標（メトリクスビュー）",
+   "asset_name": "__CATALOG__.__SCHEMA__.mv_inspection"
+  },
+  {
+   "name": "ds_pareto",
+   "displayName": "NG のパレート（累積の割合つき。全体）",
+   "queryLines": [
+    "WITH ng AS (\n",
+    "  SELECT concat(inspection_type, ' ', regexp_replace(item_name, '[0-9]+$', '')) AS item, sum(first_judge) AS ng\n",
+    "  FROM __CATALOG__.__SCHEMA__.gold_inspection_item GROUP BY ALL\n",
+    ")\n",
+    "SELECT item, ng, sum(ng) OVER (ORDER BY ng DESC, item ROWS UNBOUNDED PRECEDING) / sum(ng) OVER () AS cum_share\n",
+    "FROM ng WHERE ng > 0 ORDER BY ng DESC, item\n"
+   ]
+  },
+  {
+   "name": "ds_values",
+   "displayName": "L02 完成検査 E2 の出力軸トルク（値の分布）",
+   "queryLines": [
+    "SELECT tested_at, tester_id, model, destination, first_value, lower_limit, upper_limit\n",
+    "FROM __CATALOG__.__SCHEMA__.gold_inspection_item\n",
+    "WHERE line_code = 'L02' AND inspection_type = 'eol' AND inspection_process_code = 'E2' AND item_name LIKE '出力軸トルク%'\n"
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "name": "review",
+   "displayName": "品質の振り返り",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layout": [
+    {
+     "widget": {
+      "name": "title",
+      "multilineTextboxSpec": {
+       "lines": [
+        "## DU 検査の振り返り\n",
+        "02章のメトリクスビューと Gold の表から作ったダッシュボード（Genie App Builder が使えない環境の代わり）。"
+       ]
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 4,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "f_model",
+      "queries": [
+       {
+        "name": "f_model_ds_mv",
+        "query": {
+         "datasetName": "ds_mv",
+         "fields": [
+          {
+           "name": "model",
+           "expression": "`model`"
+          }
+         ],
+         "disaggregated": false
+        }
+       },
+       {
+        "name": "f_model_ds_values",
+        "query": {
+         "datasetName": "ds_values",
+         "fields": [
+          {
+           "name": "model",
+           "expression": "`model`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "filter-multi-select",
+       "encodings": {
+        "fields": [
+         {
+          "fieldName": "model",
+          "displayName": "機種",
+          "queryName": "f_model_ds_mv"
+         },
+         {
+          "fieldName": "model",
+          "displayName": "機種",
+          "queryName": "f_model_ds_values"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "機種"
+       }
+      }
+     },
+     "position": {
+      "x": 4,
+      "y": 0,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "f_dest",
+      "queries": [
+       {
+        "name": "f_dest_ds_mv",
+        "query": {
+         "datasetName": "ds_mv",
+         "fields": [
+          {
+           "name": "destination",
+           "expression": "`destination`"
+          }
+         ],
+         "disaggregated": false
+        }
+       },
+       {
+        "name": "f_dest_ds_values",
+        "query": {
+         "datasetName": "ds_values",
+         "fields": [
+          {
+           "name": "destination",
+           "expression": "`destination`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "filter-multi-select",
+       "encodings": {
+        "fields": [
+         {
+          "fieldName": "destination",
+          "displayName": "仕向け",
+          "queryName": "f_dest_ds_mv"
+         },
+         {
+          "fieldName": "destination",
+          "displayName": "仕向け",
+          "queryName": "f_dest_ds_values"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "仕向け"
+       }
+      }
+     },
+     "position": {
+      "x": 5,
+      "y": 0,
+      "width": 1,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "c_units",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_mv",
+         "fields": [
+          {
+           "name": "measure(units)",
+           "expression": "MEASURE(`units`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "measure(units)",
+         "displayName": "台数"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "台数"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 2,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "c_fpy",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_mv",
+         "fields": [
+          {
+           "name": "measure(first_pass_yield)",
+           "expression": "MEASURE(`first_pass_yield`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "measure(first_pass_yield)",
+         "displayName": "直行率",
+         "format": {
+          "type": "number-percent",
+          "decimalPlaces": {
+           "type": "exact",
+           "places": 2
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "直行率"
+       }
+      }
+     },
+     "position": {
+      "x": 2,
+      "y": 2,
+      "width": 2,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "c_ng",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_mv",
+         "fields": [
+          {
+           "name": "measure(ng_rate)",
+           "expression": "MEASURE(`ng_rate`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "measure(ng_rate)",
+         "displayName": "NG 率（初回）",
+         "format": {
+          "type": "number-percent",
+          "decimalPlaces": {
+           "type": "exact",
+           "places": 2
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "NG 率（初回）"
+       }
+      }
+     },
+     "position": {
+      "x": 4,
+      "y": 2,
+      "width": 2,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "yield",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_mv",
+         "fields": [
+          {
+           "name": "day",
+           "expression": "`day`"
+          },
+          {
+           "name": "line_code",
+           "expression": "`line_code`"
+          },
+          {
+           "name": "measure(first_pass_yield)",
+           "expression": "MEASURE(`first_pass_yield`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "day",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "日"
+        },
+        "y": {
+         "fieldName": "measure(first_pass_yield)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "直行率",
+         "format": {
+          "type": "number-percent",
+          "decimalPlaces": {
+           "type": "exact",
+           "places": 2
+          }
+         }
+        },
+        "color": {
+         "fieldName": "line_code",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "ライン"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "ラインごとの直行率（全検査の種類）"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 5,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "pareto",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_pareto",
+         "fields": [
+          {
+           "name": "item",
+           "expression": "`item`"
+          },
+          {
+           "name": "sum(ng)",
+           "expression": "SUM(`ng`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "item",
+         "scale": {
+          "type": "categorical",
+          "sort": {
+           "by": "y-reversed"
+          }
+         },
+         "displayName": "検査の種類・項目"
+        },
+        "y": {
+         "fieldName": "sum(ng)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "初回 NG の件数"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "NG のパレート（初回 NG の件数。全体）"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 5,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "pareto_table",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_pareto",
+         "fields": [
+          {
+           "name": "item",
+           "expression": "`item`"
+          },
+          {
+           "name": "ng",
+           "expression": "`ng`"
+          },
+          {
+           "name": "cum_share",
+           "expression": "`cum_share`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "item",
+          "displayName": "検査の種類・項目"
+         },
+         {
+          "fieldName": "ng",
+          "displayName": "初回 NG の件数"
+         },
+         {
+          "fieldName": "cum_share",
+          "displayName": "累積の割合",
+          "format": {
+           "type": "number-percent",
+           "decimalPlaces": {
+            "type": "exact",
+            "places": 2
+           }
+          }
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "パレートの累積の割合（全体。機種・仕向けの絞り込みは効かない）"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 18,
+      "width": 3,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "tester",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_mv",
+         "fields": [
+          {
+           "name": "tester_id",
+           "expression": "`tester_id`"
+          },
+          {
+           "name": "item_name",
+           "expression": "`item_name`"
+          },
+          {
+           "name": "measure(inspections)",
+           "expression": "MEASURE(`inspections`)"
+          },
+          {
+           "name": "measure(ng_rate)",
+           "expression": "MEASURE(`ng_rate`)"
+          },
+          {
+           "name": "measure(mean_value)",
+           "expression": "MEASURE(`mean_value`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "tester_id",
+          "displayName": "テスタ"
+         },
+         {
+          "fieldName": "item_name",
+          "displayName": "項目"
+         },
+         {
+          "fieldName": "measure(inspections)",
+          "displayName": "検査数"
+         },
+         {
+          "fieldName": "measure(ng_rate)",
+          "displayName": "NG 率",
+          "format": {
+           "type": "number-percent",
+           "decimalPlaces": {
+            "type": "exact",
+            "places": 2
+           }
+          }
+         },
+         {
+          "fieldName": "measure(mean_value)",
+          "displayName": "平均"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "テスタの比較（テスタ×検査項目）"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 11,
+      "width": 3,
+      "height": 7
+     }
+    },
+    {
+     "widget": {
+      "name": "values",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_values",
+         "fields": [
+          {
+           "name": "tested_at",
+           "expression": "`tested_at`"
+          },
+          {
+           "name": "first_value",
+           "expression": "`first_value`"
+          },
+          {
+           "name": "tester_id",
+           "expression": "`tester_id`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "scatter",
+       "encodings": {
+        "x": {
+         "fieldName": "tested_at",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "検査の日時"
+        },
+        "y": {
+         "fieldName": "first_value",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "出力軸トルク N·m"
+        },
+        "color": {
+         "fieldName": "tester_id",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "テスタ"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "値の分布：L02 完成検査 E2 の出力軸トルク（テスタごと）"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 11,
+      "width": 3,
+      "height": 7
+     }
+    }
+   ]
+  }
+ ]
+}

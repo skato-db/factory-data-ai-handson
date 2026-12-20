@@ -68,7 +68,7 @@ manifest.json  … 設定と、表ごとの行数（手元で作ったとき）
 
 ## 表
 
-Bronze はすべての列を文字列で取り込みます。下の「型」は Silver で付ける型です。
+02章の Bronze は、`read_files` の `schemaHints` で日時と測定値の型を決め、ほかの列は型を推定して読みます。下の「型」は、読み込んだあとの型です。
 
 ### `inspection_header`（検査のヘッダー）
 
@@ -148,36 +148,35 @@ inspection_item (line_code, inspection_type, inspection_process_code, item_code)
 
 | 仕込み | 内容 | 見つけ方 |
 |---|---|---|
-| 1. 検査機の校正のずれ | `L02` の完成検査 `E2` のテスタ `E2-L02-T1` だけ、「出力軸トルク」の値が landing の最後の日の 13時から上へずれる（1日で +3σ）。初回の NG は、翌日分で約3割、その次の日で約6割になる。再検査でもずれが残るので、総合判定の NG も増える | 04章で翌日分を流すと見える。テスタごとに比べると T1 だけと分かる。07章で、検査機の校正記録・不具合報告書とつなぐ |
-| 2. 部品のロット | `L03` で landing の最後の2日に、ベアリングのロット `LB-1105` を組んだユニット（約4割）は、完成検査の「振動レベル」がずれて、ばらつく | ヘッダーの `bearing_lot` で集計する |
-| 3. 機種 | 出荷検査の「外観」の初回 NG が、機種 `DU-120S` に偏る（約8%。ほかの機種はほぼ 0） | ヘッダーの `product_code` で品目マスタとつなぎ、`model` で集計する |
-| 4. テスタの差 | 同じ機種・同じ項目でも、`L04` の完成検査 `E3` のテスタ `E3-L04-T2` は「絶縁抵抗」をいつも低めに出す（−1.5σ）。規格の中に収まることが多く、NG だけを見ても気づきにくい | ライン・テスタごとに測定値の平均と分布を比べる |
+| 1. 検査機の校正のずれ | `L02` の完成検査 `E2` のテスタ `E2-L02-T1` だけ、「出力軸トルク」の値が landing の最後の日の 13時から上へずれる（1日で +3σ）。初回の NG は、翌日分で約3割、その次の日で約6割になる。再検査でもずれが残るので、総合判定の NG も増える | 04章で翌日分を流すと見える。テスタごとに比べると T1 だけと分かる。06章の Genie Agent で、検査機の校正記録・不具合報告書とつなぐ |
+| 2. 部品のロット | `L03` で landing の最後の2日に、ベアリングのロット `LB-1105` を組んだユニット（約4割）は、完成検査の「振動レベル」がずれて、ばらつく | ヘッダーの `bearing_lot` で集計する（06章の Genie Agent に聞く） |
+| 3. 機種 | 出荷検査の「外観」の初回 NG が、機種 `DU-120S` に偏る（約8%。ほかの機種はほぼ 0） | ヘッダーの `product_code` で品目マスタとつなぎ、`model` で集計する（02章の最後の問い） |
+| 4. テスタの差 | 同じ機種・同じ項目でも、`L04` の完成検査 `E3` のテスタ `E3-L04-T2` は「絶縁抵抗」をいつも低めに出す（−1.5σ）。規格の中に収まることが多く、NG だけを見ても気づきにくい | ライン・テスタごとに測定値の平均と分布を比べる（06章の Genie Agent、07章のアプリ・ダッシュボード、付録 A5） |
 
-### 元のシステムの出力の癖（Silver で直すもの）
+### 元のシステムの出力の癖（02章の読み込みの設定と AUTO CDC で吸収するもの）
 
-| 癖 | 入れた量 | Silver での直し方 |
+| 癖 | 入れた量 | 02章での吸収のしかた |
 |---|---|---|
 | 再検査の結果を入れた行が、翌日の抽出にもう一度出る。当日に届く行は再検査の前（`retest_count` が 0、明細の再検査の列が `NULL`）で、翌日に届く行は `updated_at` が新しい（ヘッダーも明細も） | 再検査した検査の約3割 | キーごとに `updated_at` が一番新しい行を残す（AUTO CDC）。キーはヘッダーが `unit_serial`・`inspection_type`・`inspection_process_code`、明細はこれに `item_code` を足したもの |
-| 測定値が数値でない（`N/A`・`---`・`該当なし`） | 約0.2% | `try_cast` で NULL にし、元の文字列を別の列に残す |
-| NULL が文字列 `NULL` | すべて | `NULLIF(col, 'NULL')` |
-| 夜中の検査で、`tested_at` が翌日の 0時台 | 2直の終わり | フォルダの日付と `tested_at` の日付を分けて扱う |
+| 測定値が数値でない（`N/A`・`---`・`該当なし`） | 約0.2% | `schemaHints` で `first_value DOUBLE` にすると NULL になり、元の文字は `_rescued_data` の列に残る。期待値 `value_is_number`（`_rescued_data IS NULL`）で件数を記録する |
+| NULL が文字列 `NULL` | すべて | `read_files` の `nullValue => 'NULL'` |
+| 夜中の検査で、`tested_at` が翌日の 0時台 | 2直の終わり | フォルダの日付は列 `day`（届いた日）として読まれる。メトリクスビューの `day` は `date(tested_at)`（検査の日） |
 
 ## Gold の1表（02章で作る）
 
-全工程の検査を「製造番号 × 検査項目 × 検査日時」の粒度で1つの表 `gold_inspection_item` にまとめます。推移図はこの表だけを読みます。直行率・NG 率・Cpk はこの表の上のメトリクスビュー2つで定義します。
+全工程の検査を「1台 × 1検査工程 × 1項目」の粒度で1つの表 `gold_inspection_item`（マテリアライズドビュー、`CLUSTER BY (unit_serial)`）にまとめます。05章の Lakehouse//RT も、この表を製造番号で引きます。直行率・NG 率は、この表の上のメトリクスビュー `mv_inspection` で定義します。
 
 - 結合：Silver のヘッダー・明細・検査項目マスタ・品目マスタ。
-- 主な列：`unit_serial`、`inspection_type`、`inspection_process_code`、`tester_id`、`plant_code`、`line_code`、`product_code`、`model`・`destination`・`project`・`category`（品目マスタから）、`bearing_lot`、`item_code`、`item_name`、`unit`、`tested_at`、`first_value`・`first_judge`（初回の値と判定）、`retest_value`・`retest_judge`（最後の再検査の値と判定）、`retest_count`（ヘッダーから）、`total_judge`（ヘッダーから）、`lower_limit`・`upper_limit`（規格の上下限）。
-- メトリクスビュー（台の粒度）`mv_inspection_unit`：台数と直行率。直行率は「初回判定（`first_judge`）で全項目が OK の台の割合」。集計の範囲（ライン、日、検査の種類など）の中で、`first_judge` が1つも 1 でない製造番号を数え、製造番号の数で割る。再検査で OK になった台は直行に数えない。
-- メトリクスビュー（明細の粒度）`mv_inspection_item`：初回 NG の件数、NG 率（初回 NG の件数 ÷ 明細の件数）、Cpk（`first_value` と規格の上下限から）。
+- 主な列：`unit_serial`、`inspection_type`、`inspection_process_code`、`tester_id`、`plant_code`、`line_code`、`product_code`、`model`・`destination`（品目マスタから）、`bearing_lot`、`day`（届いた日）、`item_code`、`item_name`、`unit`、`tested_at`、`first_value`・`first_judge`（初回の値と判定）、`retest_value`・`retest_judge`（最後の再検査の値と判定）、`retest_count`（ヘッダーから）、`total_judge`（ヘッダーから）、`lower_limit`・`upper_limit`（規格の上下限）。
+- メトリクスビュー `mv_inspection`（Gold の明細の粒度）：台数 `units`（製造番号の数）、直行率 `first_pass_yield`、検査数 `inspections`、NG 率 `ng_rate`（初回 NG ÷ 検査数）、平均 `mean_value`。直行率は「集計の範囲（ライン、日、検査の種類など）の中で、初回の判定（`first_judge`）に NG が1つもない台の割合」で、`1 - COUNT(DISTINCT unit_serial) FILTER (WHERE first_judge = 1) / COUNT(DISTINCT unit_serial)`。再検査で OK になった台は直行に数えない。切り口は `day`（`date(tested_at)`）、`line_code`、`inspection_type`、`tester_id`、`model`、`destination`、`item_name`。
 
-## 文書の PDF（03章・07章）
+## 文書の PDF（03章・06章）
 
 `src/factory_handson/docs.py` が作り、`docs/pdf/<種類>/<文書番号>_<名前>_rev<版>.pdf` にコミットしてあります（`python -m factory_handson.cli docs --out docs/pdf`。`pip install '.[docs]'` で plutoprint と Pillow を入れる）。名前・値・人の名字・印影はすべて架空です。合わせて15本、16ページです。工作図・QC工程表・工程 FMEA（`src/factory_handson/docs_eng.py`）は付録の章で読みます。
 
 | 種類 | 文書 | 向き | 結び付く仕込み |
 |---|---|---|---|
-| `spec` | QS-101〜104：検査の種類ごとの検査規格書（管理情報、承認の欄、検査項目の表、測定の条件、改訂の履歴） | 横 | 03章でマスタと突き合わせる。QS-102 だけ rev2 |
+| `spec` | QS-101〜104：検査の種類ごとの検査規格書（管理情報、承認の欄、検査項目の表、測定の条件、改訂の履歴） | 横 | 付録 A5 でマスタと突き合わせる。QS-102 だけ rev2 |
 | `calibration` | CAL-2026-11：完成検査のテスタ24台の校正の台帳 | 横 | 1（`E2-L02-T1` を 11-04 に校正）、4（`E3-L04-T2` だけ印加電圧が DC 1000 V） |
 | `calibration` | CC-2611-004：`E2-L02-T1` のトルク検出器の校正証明書（調整の前と後の4点、拡張不確かさ） | 縦 | 1（校正そのものは合格。設定は対象外と書いてある） |
 | `calibration` | CAL-2026-1104：`E2-L02-T1` の校正作業記録票（手で記入してスキャンした見た目） | 縦 | 1（温度補償を ON に戻した確認の欄だけが空欄） |
@@ -190,7 +189,7 @@ inspection_item (line_code, inspection_type, inspection_process_code, item_code)
 | `qc-plan` | QC-DU-01 rev3：QC工程表（OP00〜OP70 の管理項目・規格・測定器・異常時の処置） | 横 | 1・4（温度補償と印加電圧の始業点検）、2（受入と 4M の初品） |
 | `fmea` | PF-DU-01 rev4：工程 FMEA（AIAG-VDA に倣い、RPN ではなく AP） | 横 | 1（温度補償の戻し忘れは検出が弱く AP＝H）、2（4M。DR-2026-112 を受けて見直した）、3（DR-2026-111 を受けて見直した）、4（印加電圧） |
 
-- 03章の題材：QS-102 は rev2（2026-10-15）で「隙間」の上限を 0.350 mm から 0.340 mm に変えましたが、検査項目マスタは 0.350 のままです。規格書とマスタの上下限が違うのはこの1か所だけです（`docs.SPEC_CHANGES`）。合成データの値はマスタの上下限で判定しているので、新しい上限を超える隙間は規模 `s` で 12,000 件のうち1件です。
+- 付録 A5 の題材：QS-102 は rev2（2026-10-15）で「隙間」の上限を 0.350 mm から 0.340 mm に変えましたが、検査項目マスタは 0.350 のままです。規格書とマスタの上下限が違うのはこの1か所だけです（`docs.SPEC_CHANGES`）。合成データの値はマスタの上下限で判定しているので、新しい上限を超える隙間は規模 `s` で 12,000 件のうち1件です。
 - 文書をまたぐ仕掛け：隙間の上限は組立図 改D と QS-102 rev2 では 0.340 mm です。QC工程表 rev3 は組立図の改C を引いていて 0.350 mm のままで、検査項目マスタと同じ値です。工程 FMEA には「ECN-2026-027 の上限を QC工程表とマスタに反映する」処置が、期日を過ぎて未完了のまま残っています。図面・規格書・QC工程表・マスタを並べると、03章の食い違いの元が分かります。
 - 番号のつながり：規格書の図面番号（`DW-DU-1000 改D` など）、工程番号（`OP10`〜`OP70`。検査工程ごと）、特殊特性の記号（◆・◇）、測定器の管理番号（`TQ-L02-E2-1` など）を、校正の台帳・証明書・作業記録票、不具合報告書の関連する文書の欄、4M 変更の変更管理番号、工作図・QC工程表・工程 FMEA とつないであります。番号が文書の間で合うことは `tests/test_docs_eng.py` で確かめます。
 - スキャン風の1本：HTML（記入した字は手書き風の書体）を 150 dpi の画像にし、紙の色、とじ側の影、0.8° の傾き、インクのかすれ、ざらつきを足して、画像だけの PDF にします（テキストの層なし。`ai_parse_document` が OCR で読む）。

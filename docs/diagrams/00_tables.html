@@ -22,8 +22,8 @@
   .gap { height: 12px; }
   .er { display: grid; grid-template-columns: minmax(0,1fr) 150px minmax(0,1fr) 150px minmax(0,1fr); align-items: center; margin-top: 4px; }
   .t { border: 2px solid #1B2A3A; border-radius: 10px; background: #fff; }
-  .t h3 { margin: 0; font-size: 17px; padding: 6px 10px; background: #1B2A3A; color: #fff; border-radius: 7px 7px 0 0; font-family: monospace; }
-  .t h3 small { font-family: "BIZ UDPGothic", sans-serif; font-weight: 400; font-size: 13px; color: #D5DCE2; margin-left: 6px; }
+  .t h2 { margin: 0; font-size: 17px; padding: 6px 10px; background: #1B2A3A; color: #fff; border-radius: 7px 7px 0 0; font-family: monospace; }
+  .t h2 small { font-family: "BIZ UDPGothic", sans-serif; font-weight: 400; font-size: 13px; color: #D5DCE2; margin-left: 6px; }
   .t .g { font-size: 13px; color: #5A6B7B; padding: 4px 10px 0; }
   .t ul { margin: 0; padding: 4px 10px 8px 26px; font-size: 13.5px; line-height: 1.5; font-family: monospace; }
   .t ul li.k { font-weight: 700; color: #2F6FB3; }
@@ -68,20 +68,20 @@
   <hr>
   <div class="lbl">4本の表のつながり（太字の青がつなぐ列）</div>
   <div class="er">
-    <div class="t"><h3>product_master<small>品目マスタ</small></h3><div class="g">1行＝1品目（32行）</div>
+    <div class="t"><h2>product_master<small>品目マスタ</small></h2><div class="g">1行＝1品目（32行）</div>
       <ul><li class="k">product_code</li><li>model（機種）</li><li>destination（仕向け）</li><li>project・category</li></ul></div>
     <div class="rel"><b>1 : 多</b><div class="ln"></div>product_code</div>
-    <div class="t"><h3>inspection_header<small>ヘッダー</small></h3><div class="g">1行＝1台 × 1検査工程</div>
+    <div class="t"><h2>inspection_header<small>ヘッダー</small></h2><div class="g">1行＝1台 × 1検査工程</div>
       <ul><li class="k">unit_serial</li><li class="k">inspection_type</li><li class="k">inspection_process_code</li><li>tester_id・line_code</li><li>bearing_lot・total_judge</li></ul></div>
     <div class="rel"><b>1 : 多</b><div class="ln"></div>製造番号・検査の種類・<br>検査工程の3列</div>
-    <div class="t"><h3>inspection_item<small>明細</small></h3><div class="g">1行＝＋1検査項目</div>
+    <div class="t"><h2>inspection_item<small>明細</small></h2><div class="g">1行＝＋1検査項目</div>
       <ul><li class="k">（ヘッダーと同じ3列）</li><li class="k">item_code</li><li>first_value・first_judge</li><li>retest_value・retest_judge</li></ul></div>
   </div>
   <div class="er" style="margin-top:0">
     <div></div><div></div><div></div><div></div>
     <div class="vrel"><div class="vln"></div><div><b>多 : 1</b>　ライン・検査の種類・検査工程・item_code<br>（ラインはヘッダーから取る）</div></div>
-    <div class="gold" style="grid-column: 1 / 4">02章で、この4本をつないで「製造番号 × 検査項目 × 検査日時」の1表（Gold）にし、直行率・NG 率・Cpk を定義します。</div><div></div>
-    <div class="t"><h3>item_master<small>検査項目マスタ</small></h3><div class="g">1行＝ライン × 検査工程 × 項目</div>
+    <div class="gold" style="grid-column: 1 / 4">02章で、この4本をつないで「1台 × 1検査工程 × 1項目」の1表（Gold）にし、直行率と NG 率を定義します。</div><div></div>
+    <div class="t"><h2>item_master<small>検査項目マスタ</small></h2><div class="g">1行＝ライン × 検査工程 × 項目</div>
       <ul><li>item_name（項目名）・unit</li><li>lower_limit・upper_limit（規格）</li></ul></div>
   </div>
 </div>

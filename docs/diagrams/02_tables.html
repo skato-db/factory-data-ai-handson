@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- 02章の図「この章で作る表」。dev/render_diagrams.sh で notebooks/images/02_tables.png にする -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="height" content="570">
+<link rel="stylesheet" href="style.css">
+<style>
+  .g { display: grid; grid-template-columns: 0.8fr 44px 1.1fr 44px 1.1fr 44px 1fr 44px 0.9fr; grid-template-rows: auto auto auto; row-gap: 14px; align-items: stretch; }
+  .head { font-size: 19px; font-weight: 700; color: #3C4A57; text-align: center; padding-bottom: 2px; }
+  .box { display: flex; flex-direction: column; gap: 4px; }
+  .box h2 { font-size: 19px; margin: 0; font-family: monospace; }
+  .box p { font-size: 17px; color: #3C4A57; line-height: 1.5; }
+  .src { background: var(--kb); border-color: var(--k); }
+  .src h2 { font-family: "BIZ UDPGothic", sans-serif; }
+  .t { background: #fff; border-color: #8795A1; }
+  .kind { font-size: 15px; color: #5A6B7B; }
+  .arrow::before { content: ""; flex: 1; height: 3px; background: #5A6B7B; }
+  .arrow::after { content: "▶"; }
+  .span3 { grid-row: span 3; }
+  .gap { }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>この章で作る表：届いたファイル → Bronze → Silver → Gold → 指標</h1>
+  <div class="g">
+    <div class="head">届くファイル</div><div></div><div class="head">Bronze</div><div></div><div class="head">Silver</div><div></div><div class="head">Gold</div><div></div><div class="head">指標</div>
+
+    <div class="box src k-file"><h2>ヘッダー</h2><p>1台×1検査工程</p></div>
+    <div class="arrow"></div>
+    <div class="box t"><span class="kind">ストリーミングテーブル</span><h2>bronze_inspection_header</h2><p>届いた行を、そのまま足す</p></div>
+    <div class="arrow"></div>
+    <div class="box t"><span class="kind">ストリーミングテーブル</span><h2>silver_inspection_header</h2><p>AUTO CDC で、同じ検査は新しい行だけを残す</p></div>
+    <div class="arrow span3"></div>
+    <div class="box t span3"><span class="kind">マテリアライズドビュー</span><h2>gold_inspection_item</h2><p>明細に、ヘッダーとマスタ2本をつないだ表。製造番号の順に並べる</p></div>
+    <div class="arrow span3"></div>
+    <div class="box t span3"><span class="kind">メトリクスビュー</span><h2>mv_inspection</h2><p>台数・直行率・NG 率の決め方を置く</p></div>
+
+    <div class="box src k-file"><h2>明細</h2><p>＋1検査項目</p></div>
+    <div class="arrow"></div>
+    <div class="box t"><span class="kind">ストリーミングテーブル</span><h2>bronze_inspection_item</h2><p>数値でない測定値の件数を、期待値で記録</p></div>
+    <div class="arrow"></div>
+    <div class="box t"><span class="kind">ストリーミングテーブル</span><h2>silver_inspection_item</h2><p>AUTO CDC で、同じ検査は新しい行だけを残す</p></div>
+
+    <div class="box src k-file"><h2>マスタ2本</h2><p>検査項目・品目</p></div>
+    <div class="arrow"></div>
+    <div class="box t" style="grid-column: 3 / 6"><span class="kind">マテリアライズドビュー</span><h2>item_master・product_master</h2><p>全件のファイルを読む。置き直されたら入れ替わる</p></div>
+  </div>
+</div>
+</body>
+</html>

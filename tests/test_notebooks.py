@@ -62,3 +62,44 @@ def test_markdown_did_not_end_up_in_code_cells():
         for c in nb["cells"]:
             if c["cell_type"] == "code" and c["source"]:
                 assert not c["source"][0].startswith("## "), f"{p.name}: {c['source'][0][:40]}"
+
+
+#: 受講者の章（00・99・共通のノートブックを除く）。見えない道具（handson.*、run_step）をセルで使わない
+LEARNER = [p for p in sorted(NB.rglob("*.ipynb")) if not p.name.startswith(("_", "00_", "99_"))]
+
+
+#: 量の目安と「図は画像」を確かめる章（本編と、02章から続く付録 A4・A5。A1〜A3 は読むだけのコードの例）
+SIZED = [p for p in LEARNER if not p.name.startswith(("A1_", "A2_", "A3_"))]
+
+
+def _code_cells(nb):
+    return ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+
+
+def test_learner_cells_do_not_use_hidden_helpers():
+    for p in LEARNER:
+        nb, _ = _text(p)
+        for src in _code_cells(nb):
+            hits = [m for m in ("handson.", "run_step") if m in src]
+            assert not hits, f"{p.name}: {hits} — {src[:60]}"
+
+
+def test_learner_chapters_stay_small():
+    """docs/plan.md の量の目安：コードのセルは 10 まで（%run を除く）、1つのセルは 20 行まで。"""
+    for p in SIZED:
+        nb, _ = _text(p)
+        cells = [s for s in _code_cells(nb) if not s.startswith("%run")]
+        assert len(cells) <= 10, f"{p.name}: コードのセルが {len(cells)} 個"
+        for src in cells:
+            assert len(src.splitlines()) <= 20, f"{p.name}: {len(src.splitlines())} 行のセル — {src[:60]}"
+
+
+def test_no_text_diagrams_in_markdown():
+    """図は画像にする（矢印の文字の図をコードブロックに書かない）。"""
+    for p in SIZED:
+        nb, _ = _text(p)
+        for c in nb["cells"]:
+            src = "".join(c["source"])
+            if c["cell_type"] == "markdown":
+                for block in src.split("```")[1::2]:
+                    assert "─▶" not in block and "──" not in block, f"{p.name}: 文字の図"

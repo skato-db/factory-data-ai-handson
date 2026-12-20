@@ -122,6 +122,16 @@ def test_retest_rows_reappear_next_day_with_newer_update(out):
             assert (latest.retest_count != "0").all()
 
 
+def test_updated_at_is_never_null_and_orders_each_key(out):
+    """02章の AUTO CDC は SEQUENCE BY updated_at。NULL の順序の値は扱えないので、いつも値がある。
+    同じキーが2回届くときは、updated_at が違う（新しい行がはっきり決まる）。"""
+    root, _ = out
+    for table, key in (("inspection_item", IKEY), ("inspection_header", HKEY)):
+        df = _read(root, table)
+        assert not df.updated_at.isin(["", synth.NULL]).any(), table
+        assert not df.duplicated(key + ["updated_at"]).any(), table
+
+
 def test_quirks_null_string_and_non_numeric():
     df = synth.rows_for(synth.Config(), "item", (0, 0, 0), 0, 3)
     assert (df.retest_value == synth.NULL).mean() > 0.9

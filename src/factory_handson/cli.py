@@ -2,7 +2,7 @@
 
 python -m factory_handson.cli data --out build/synth [--size s] [--format csv]
 python -m factory_handson.cli estimate   # 規模ごとの行数と大きさの目安
-python -m factory_handson.cli docs --out docs/pdf   # 03章・07章の文書の PDF（plutoprint が要る）
+python -m factory_handson.cli docs --out docs/pdf   # 03章・06章の文書の PDF（plutoprint が要る）
 """
 
 from __future__ import annotations

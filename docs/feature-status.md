@@ -1,47 +1,45 @@
 # 使う機能の状態（Preview / Beta の表記）
 
-公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。最初は 2026-12-17 に（メトリクスビューの行は 2026-12-18 に）確かめ、2026-12-20 にすべての行を確かめ直した。
+公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。最初は 2026-12-17 に（メトリクスビューの行は 2026-12-18 に）確かめ、2026-12-20 にすべての行を確かめ直した。02〜05章を宣言的な書き方（ストリーミングテーブル・マテリアライズドビュー・AUTO CDC）に替えたとき（2026-12-20）、その行を足した。
 ページの冒頭や機能の行に Preview・Beta の表記がないものは「表記なし」と書く（GA とみなせることが多いが、ページには書いていない）。ページに「generally available」と書いてあるものだけを GA と書く。
 各章を作るとき、ハンズオンの前に、もう一度確かめる。
 
 | 機能 | 状態 | 使う章 | 根拠 |
 |---|---|---|---|
-| Auto Loader（`cloudFiles`） | 表記なし（2026-12-20） | 02 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/ |
-| `read_files` | 表記なし（2026-12-20） | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/read_files |
-| ストリーミングテーブル・マテリアライズドビュー | 表記なし（2026-12-20） | 02・05 | https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
-| `try_cast` | 表記なし（2026-12-20） | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/try_cast |
-| `COPY INTO` | 表記なし（2026-12-20） | 02・04 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/ |
-| `MERGE INTO` | 表記なし（2026-12-20） | 02・04 | https://docs.databricks.com/aws/en/sql/language-manual/delta-merge-into |
-| `AUTO CDC`（Python の `create_auto_cdc_flow`） | 表記なし（2026-12-20） | 付録 A4 | https://docs.databricks.com/aws/en/ldp/cdc |
+| Auto Loader（`cloudFiles`。`STREAM read_files` の裏で動く） | 表記なし（2026-12-20） | 02・03 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/ |
+| `read_files`（`schemaHints`、`_rescued_data`、Hive 形式のフォルダの列。CSV の `nullValue` などのオプション） | 表記なし（2026-12-20。ページの更新 2026-11-10。`nullValue` は CSV のオプションの一覧、2026-12-15） | 00・02・03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/read_files 、https://docs.databricks.com/aws/en/spark/api-options |
+| ストリーミングテーブル・マテリアライズドビュー（Databricks SQL とサーバーレスのノートブックで作る。表ごとにパイプラインが1つできる） | 表記なし（2026-12-20。`REORG` だけ Public Preview。ページの更新 2026-12-17） | 02・03・A4・A5 | https://docs.databricks.com/aws/en/ldp/dbsql/streaming 、https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
+| マテリアライズドビューの `CLUSTER BY`（liquid clustering） | 表記なし（2026-12-20。ページの更新 2026-12-04） | 02・05 | https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-materialized-view |
+| `CREATE STREAMING TABLE ... FLOW AUTO CDC`（SQL の AUTO CDC） | 表記なし（2026-12-20。`FROM SNAPSHOT` だけ Beta。ページの更新 2026-12-04・2026-12-16） | 02・A4 | https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-streaming-table 、https://docs.databricks.com/aws/en/ldp/cdc |
+| 期待値（`CONSTRAINT ... EXPECT`） | 表記なし（2026-12-20。ページの更新 2026-12-04）。パイプラインの外で作った表の期待値の結果は、パイプラインの画面に出ない（イベントログで見る） | 02・A4 | https://docs.databricks.com/aws/en/ldp/expectations |
+| `COPY INTO` | 表記なし（2026-12-20） | 付録 A4（ほかの書き方） | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/ |
+| `MERGE INTO` | 表記なし（2026-12-20） | 付録 A4（ほかの書き方） | https://docs.databricks.com/aws/en/sql/language-manual/delta-merge-into |
 | `ai_parse_document` | 表記なし（2026-12-20） | 03・付録 A5 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
-| `ai_query` | 表記なし（2026-12-20） | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query |
-| `ai_extract` | 表記なし（2026-12-20） | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_extract |
+| `ai_query` | 表記なし（2026-12-20） | 03・付録 A5 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query |
 | Lakeflow Jobs のスケジュール | 表記なし（2026-12-20） | 04 | https://docs.databricks.com/aws/en/jobs/scheduled |
 | Lakeflow Jobs のファイル到着のトリガー | 表記なし（2026-12-20） | 04（紹介） | https://docs.databricks.com/aws/en/jobs/file-arrival-triggers |
-| **Lakehouse//RT（Lakehouse Real-Time）** | **Public Preview**。ワークスペースの **プレビュー** の **Lakehouse RT** で有効にする。東京（`ap-northeast-1`）で使える。読み取り（`SELECT`）だけ | 05 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time |
+| **Lakehouse//RT（Lakehouse Real-Time）** | **Public Preview**。ワークスペースの **プレビュー** の **Lakehouse RT** で有効にする。東京（`ap-northeast-1`）で使える。読み取り（`SELECT`）だけ。マネージドの表、マテリアライズドビュー・ストリーミングテーブル、メトリクスビューを読める（ページの更新 2026-12-15） | 05 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time |
 | Lakehouse//RT のリージョン | 東京は対応（表の「Lakehouse Real-Time (Public Preview)」の列） | 05 | https://docs.databricks.com/aws/en/resources/feature-region-support |
 | Lakehouse//RT でアプリ・エージェントから引く | Public Preview | 05 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-applications |
-| Lakehouse//RT で AI/BI ダッシュボード | Public Preview | 05（任意）・06 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-dashboards |
+| Lakehouse//RT で AI/BI ダッシュボード | Public Preview | 05（紹介）・07 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-dashboards |
 | Lakehouse//RT で Lakebase の表を読む | Beta | （参考） | https://docs.databricks.com/aws/en/oltp/projects/query-lakehouse-rt |
 | Lakehouse//RT で UC の Python UDF | Beta（一部のリージョン） | （使わない） | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-python-udfs |
 | Statement Execution API | 表記なし（2026-12-20。v2 は Lakehouse//RT 向け） | 05 | https://docs.databricks.com/aws/en/dev-tools/sql-execution-tutorial |
-| liquid clustering | GA（ページに「generally available」と記載。2026-12-20） | 02（`rt_unit_inspection`）・05 | https://docs.databricks.com/aws/en/tables/clustering |
-| 自動の liquid clustering（`CLUSTER BY AUTO`） | 表記なし（2026-12-20） | 05（紹介） | https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering |
-| 予測的最適化（predictive optimization） | 表記なし（2026-12-20） | 05（紹介） | https://docs.databricks.com/aws/en/optimizations/predictive-optimization |
+| liquid clustering | GA（ページに「generally available」と記載。2026-12-20） | 02（Gold の MV）・05 | https://docs.databricks.com/aws/en/tables/clustering |
 | `OPTIMIZE ... EXTENDED`（キーを選ぶ） | Beta | （使わない） | https://docs.databricks.com/aws/en/tables/operations/optimize-extended |
-| メトリクスビュー（YAML の定義、`MEASURE()` での照会） | 表記なし（2026-12-20。2026-12-18 にも確認） | 02・05・06・07 | https://docs.databricks.com/aws/en/uc-semantics/metric-views/ |
+| メトリクスビュー（YAML の定義、`fields`・`measures`、`MEASURE()` での照会） | 表記なし（2026-12-20。ページの更新 2026-11-24。YAML の書き方のページは 2026-12-08） | 02・04・05・06・07 | https://docs.databricks.com/aws/en/uc-semantics/metric-views/ 、https://docs.databricks.com/aws/en/metric-views/data-modeling/syntax |
 | メトリクスビューの照会のときの結合 | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/user-joins |
 | メトリクスビューどうしの関係（relationships） | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/relationships |
-| Genie App Builder | **Beta** | 06 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
-| AI/BI ダッシュボード | 表記なし（2026-12-20） | 06（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
-| Genie Agents | 表記なし（2026-12-20） | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/ |
-| Genie Agents の API（Agent mode・Chat mode） | 表記なし（2026-12-20） | 07 | https://docs.databricks.com/aws/en/genie-agents/conversation-api |
-| Genie Agent のボリュームのファイルの分析 | 表記なし（2026-12-20）。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/volumes |
+| Genie App Builder | **Beta** | 07 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
+| AI/BI ダッシュボード | 表記なし（2026-12-20） | 07（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
+| Genie Agents | 表記なし（2026-12-20） | 06・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/ |
+| Genie Agents の API（Agent mode・Chat mode） | 表記なし（2026-12-20） | 06 | https://docs.databricks.com/aws/en/genie-agents/conversation-api |
+| Genie Agent のボリュームのファイルの分析 | 表記なし（2026-12-20）。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 06・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/volumes |
 | Lakehouse Federation（PostgreSQL） | 表記なし（2026-12-20） | 付録 A1 | https://docs.databricks.com/aws/en/query-federation/postgresql |
 | Lakeflow Connect：SQL Server | 表記なし（2026-12-20） | 01・付録 A1 | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-overview |
 | Zerobus Ingest | 表記なし（2026-12-20） | 付録 A2 | https://docs.databricks.com/aws/en/ingestion/zerobus-overview |
 | Python Data Source | 表記なし（2026-12-20） | 付録 A3（01章からは外した） | https://docs.databricks.com/aws/en/pyspark/datasources |
-| Lakeflow Spark Declarative Pipelines（Python の API、一時的なビュー、期待値を含む） | 表記なし（2026-12-20） | 付録 A4 | https://docs.databricks.com/aws/en/ldp/ |
+| Lakeflow Spark Declarative Pipelines（SQL のソースのファイル、パイプラインの設定 `${...}`） | 表記なし（2026-12-20） | 付録 A4 | https://docs.databricks.com/aws/en/ldp/ |
 | Declarative Automation Bundles | 表記なし（2026-12-20） | 04（紹介） | https://docs.databricks.com/aws/en/dev-tools/bundles/ |
 
 ## 01章の図に載せた取り込みの機能
