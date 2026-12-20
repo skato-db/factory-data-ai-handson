@@ -4,7 +4,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="height" content="800">
+<meta name="height" content="830">
 <link rel="stylesheet" href="style.css">
 <style>
   table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
@@ -37,13 +37,13 @@
     </thead>
     <tr>
       <td class="src k-db"><b>DB・DWH</b><small>業務システム・基幹システムの DB、DWH</small></td>
-      <td><div class="fn"><b>Lakehouse Federation</b><span>業務システムの DB の表を、元の場所のまま SQL で読む</span></div><div class="fn"><b>OpenSharing</b><span>取引先と、表を元の場所のまま共有する</span></div></td>
+      <td><div class="fn"><b>Lakehouse Federation</b><span>業務システムの DB や DWH の表を、元の場所のまま SQL で読む</span></div></td>
       <td><div class="fn"><b>Lakeflow Connect（DB）</b><span>コネクターで、変わった行だけ（CDC）か、定期的に（クエリーベース）取り込む</span></div></td>
       <td class="none">—</td>
     </tr>
     <tr>
-      <td class="src k-file"><b>ストレージ</b><small>S3、SFTP、手元のファイル</small></td>
-      <td><div class="fn"><b>外部ボリューム</b><span>S3 の CSV や PDF を、元の場所のまま読む</span></div></td>
+      <td class="src k-file"><b>ストレージ</b><small>S3、SFTP、手元のファイル、取引先が共有した表</small></td>
+      <td><div class="fn"><b>外部ボリューム</b><span>S3 の CSV や PDF を、元の場所のまま読む</span></div><div class="fn"><b>OpenSharing</b><span>取引先が共有した Delta・Iceberg の表やファイルを、元の場所のまま読む</span></div></td>
       <td><div class="fn"><b>Lakeflow Connect（ファイル）</b><span>S3 の CSV は Auto Loader・COPY INTO で、SFTP のファイルもコードで取り込む</span></div></td>
       <td><div class="fn"><b>ファイルのアップロード</b><span>手元の Excel を画面から表にする</span></div></td>
     </tr>
@@ -65,7 +65,7 @@
       <td class="none">—</td>
     </tr>
   </table>
-  <div class="foot">A・B は Databricks が取りに行き、C は発生元が送る。B・C はデータを Delta の表にためる。SharePoint などの文書の置き場は SaaS に、ほかの組織の表は DB・DWH に含めた。</div>
+  <div class="foot">A・B は Databricks が取りに行き、C は発生元が送る。B・C はデータを Delta の表にためる。SharePoint などの文書の置き場は SaaS に、取引先が共有した表（OpenSharing）はストレージに含めた。</div>
 </div>
 </body>
 </html>
