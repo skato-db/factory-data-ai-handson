@@ -7,7 +7,7 @@
 - 骨格は車両データ版（[vehicle-data-ai-handson](https://github.com/skato-db/vehicle-data-ai-handson)）と同じにする：`00_setup` で設定を入れ、受講者ごとのスキーマ・ボリューム・ジョブ・Genie Agent・ダッシュボードはノートブックが冪等に作り、`99_cleanup` で消す。共有のもの（カタログ、外部ロケーション、Lakehouse//RT のウェアハウス）は管理者が用意する。AWS 前提。
 - 題材は架空の駆動ユニット DU シリーズ（`DU-100`・`DU-110`・`DU-120S`・`DU-130H`）を作る、架空の工場（`P01`〜）とライン（`L01`〜。既定は4本）。題材は製造設備（PLC など）のデータではなく、製品そのものと、その検査機（テスタ）が出すデータ。工程はサブユニット検査（`sub`）、組立検査（`asm`）、完成検査（`eol`）、出荷検査（`out`）。表はヘッダー・明細・検査項目マスタ・品目マスタの4本にし、検査の種類は列で区別する（[data-design.md](data-design.md)）。
 - データは、工場の検査システムが毎日出す CSV と同じ形の合成データ。テーブル・列・値はすべて架空の名前で、元の名前をリポジトリに書かない（[README](../README.md) の「実データを入れないための仕組み」）。
-- 合成データはリポジトリにコミットしない。`00_setup` が `src/factory_handson/synth.py` で CSV か Parquet のファイルを作り、受講者のボリュームに書く。表には直接書かず、02章でそのファイルを Auto Loader で増分に取り込む。規模は `s`（約10 MB）から `tb`（CSV で約1 TB）まで選べ、`m` 以上は Spark で並列に作る（車両版は `data/seed` をコミットしてコピーしていた。ここが一番大きな違い）。
+- 合成データはリポジトリにコミットしない。`00_setup` が `src/factory_handson/synth.py` で CSV か Parquet のファイルを作り、受講者のボリュームに書く。表には直接書かず、02章でそのファイルを COPY INTO で増分に取り込む（Auto Loader 版は付録 A4）。規模は `s`（約10 MB）から `tb`（CSV で約1 TB）まで選べ、`m` 以上は Spark で並列に作る（車両版は `data/seed` をコミットしてコピーしていた。ここが一番大きな違い）。
 - 文書（検査規格書・検査機の校正記録・不具合報告書の PDF）は合成したものをコミットしてよい。置き場所は `docs/pdf/<種類>/<名前>.pdf`（種類は `spec`・`calibration`・`defect`。ノートブックは `handson.DOCS_DIR` から読む）。`00_setup` がボリュームにコピーする。
 
 ## 章の対応表
@@ -16,7 +16,7 @@
 
 | 車両版の章 | この版の章 | 変える点 | 使う機能（状態） |
 |---|---|---|---|
-| 00 `00_setup` | 00 `00_setup` | 走行データのコピーをやめ、合成データを作って書く。入力欄に `rt_warehouse_id`、`data_size`（規模）、`data_format`（CSV か Parquet）を足す。同じ設定で作ったデータがあれば作り直さない（作り直すと、Auto Loader が新しいファイルとして読み直すため） | Unity Catalog のボリューム（表記なし） |
+| 00 `00_setup` | 00 `00_setup` | 走行データのコピーをやめ、合成データを作って書く。入力欄に `rt_warehouse_id`、`data_size`（規模）、`data_format`（CSV か Parquet）を足す。同じ設定で作ったデータがあれば作り直さない（作り直すと、COPY INTO が新しいファイルとして読み直すため） | Unity Catalog のボリューム（表記なし） |
 | 01 `01_extraction_overview` | 01 `01_extraction_overview` | 方式を、データの置き場（DB・DWH、ストレージ、SaaS、ストリームの基盤、発生元のアプリ・機器）と2つの軸の3区分（A：その場で読む、B：取り込む、C：発生元から送る）で整理する。B は Lakeflow Connect（DB・ファイル・SaaS・ストリーミング）として書く。OpenSharing はストレージの行に置く。例は業種によらない一般のものにし、題材とのつながりは章の最後に書く | （読むだけ）Lakeflow Connect の SQL Server（表記なし）など |
 | 02 `02_autoloader_medallion` | 02 `02_autoloader_medallion` | 1日1ファイルの走行サマリー → ヘッダー・明細・検査項目マスタ・品目マスタ（4本）。1つの書き方で全部の表を取り込む。Silver で、元のシステムの出力の癖を直す（再検査の行、数値でない測定値、`NULL` の文字列）。Gold は、全工程を「製造番号 × 検査項目 × 検査日時」で1表にまとめた `gold_inspection_item`（初回と再検査の値・判定、再検査の回数、規格の上下限、品目マスタの機種・仕向け）。推移図はこの表だけを読み、直行率・NG 率・Cpk は、この表の上のメトリクスビュー2つ（台の粒度・明細の粒度）で定義する。本編は SQL だけで、ふつうの表（Delta の managed table）で作る：Bronze は `COPY INTO`、Silver は `MERGE INTO`（Bronze に新しく入った行にその場で型を付け、キーごとに `updated_at` が一番新しい行を残す）、マスタ・Gold・05章で引く `rt_unit_inspection`（`CLUSTER BY (unit_serial)`）は `CREATE OR REPLACE TABLE ... AS SELECT`。SQL は `notebooks/sql/` の4つのファイルで、04章のジョブも同じファイルを流す。期待値の代わりに、数値でない測定値などを数える SQL を置く。メトリクスビューはノートブックで作る。同じ処理を Lakeflow Spark Declarative Pipelines（Python）で書いたものは付録 A4 | `COPY INTO`（表記なし）、`MERGE INTO`（表記なし）、`try_cast`（表記なし）、liquid clustering（GA、ページに記載）、メトリクスビュー（表記なし） |
 | 03 `03_spec_docs_ai` | 03 `03_docs_ai` | 仕様書 → 検査規格書・検査機の校正記録・不具合報告書。本文と要約は1つの表 `inspection_docs` にする。規格値（上下限）を抜き出し、マスタと一致するかを確かめる | `ai_parse_document`（表記なし）、`ai_query`（表記なし）、`ai_extract`（表記なし） |

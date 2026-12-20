@@ -168,8 +168,8 @@ inspection_item (line_code, inspection_type, inspection_process_code, item_code)
 
 - 結合：Silver のヘッダー・明細・検査項目マスタ・品目マスタ。
 - 主な列：`unit_serial`、`inspection_type`、`inspection_process_code`、`tester_id`、`plant_code`、`line_code`、`product_code`、`model`・`destination`・`project`・`category`（品目マスタから）、`bearing_lot`、`item_code`、`item_name`、`unit`、`tested_at`、`first_value`・`first_judge`（初回の値と判定）、`retest_value`・`retest_judge`（最後の再検査の値と判定）、`retest_count`（ヘッダーから）、`total_judge`（ヘッダーから）、`lower_limit`・`upper_limit`（規格の上下限）。
-- メトリクスビュー（台の粒度）：台数と直行率。直行率は「初回判定（`first_judge`）で全項目が OK の台の割合」。集計の範囲（ライン、日、検査の種類など）の中で、`first_judge` が1つも 1 でない製造番号を数え、製造番号の数で割る。再検査で OK になった台は直行に数えない。
-- メトリクスビュー（明細の粒度）：初回 NG の件数、NG 率（初回 NG の件数 ÷ 明細の件数）、Cpk（`first_value` と規格の上下限から）。
+- メトリクスビュー（台の粒度）`mv_inspection_unit`：台数と直行率。直行率は「初回判定（`first_judge`）で全項目が OK の台の割合」。集計の範囲（ライン、日、検査の種類など）の中で、`first_judge` が1つも 1 でない製造番号を数え、製造番号の数で割る。再検査で OK になった台は直行に数えない。
+- メトリクスビュー（明細の粒度）`mv_inspection_item`：初回 NG の件数、NG 率（初回 NG の件数 ÷ 明細の件数）、Cpk（`first_value` と規格の上下限から）。
 
 ## 文書の PDF（03章・07章）
 
