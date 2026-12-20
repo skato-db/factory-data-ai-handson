@@ -23,6 +23,19 @@
 3. Databricks で **カタログ** → **外部データ** → **資格情報** → **資格情報を作成** を押し、ロールの ARN を入れて、ストレージ資格情報を作ります。画面に出る **外部 ID** を控えます。
 4. IAM ロールの信頼ポリシーに、Unity Catalog のロールとロール自身を入れ、条件に外部 ID を入れます（詳しくは参考のページ）。
 
+### 検証用のサンドボックスのアカウントを使うとき
+
+社内の検証用のサンドボックスの AWS アカウントは、決まった日に中身が全部消えます（例：毎月第1・第3日曜の 00:00 UTC。アカウントの決まりを確かめてください）。タグを付けても残る保証はありません。S3 のバケットと IAM ロールが消えると、外部ボリューム `landing` の読み書きが「the AWS IAM role in the Unity Catalog credential is not configured correctly」で失敗します。
+
+消えたときは同じ名前で作り直します。Databricks の側（ストレージ資格情報、外部ロケーション、カタログ）はそのまま使えます。
+
+1. S3 バケットを同じ名前・同じリージョンで作り、公開アクセスを止めます。
+2. IAM ロールを同じ名前で作ります。信頼ポリシーにはストレージ資格情報の詳細に出ている Unity Catalog のロールとロール自身を入れ、条件にストレージ資格情報の外部 ID を入れます（上の 4.）。権限はバケットの読み書きに加えて、ファイルイベントに要るもの（`s3:GetBucketNotification`・`s3:PutBucketNotification`、名前が `csms-` で始まる SNS・SQS の操作）を付けます（参考：S3 への接続のページの、ファイルイベントのポリシー（[AWS](https://docs.databricks.com/aws/ja/connect/unity-catalog/cloud-storage/s3/s3-external-location-manual)））。
+3. バケットとロールに、アカウントの決まりのタグ（`Owner` など）を付けます。
+4. ファイルイベントの通知の設定もバケットと一緒に消えているので、外部ロケーションの **ファイルイベント** を有効にし直して、作り直させます（CLI では `databricks external-locations update <名前> --json '{"enable_file_events": true, "file_event_queue": {"managed_sqs": {}}}'`）。
+5. 外部ロケーションの **接続をテスト**（API では `validate-credentials`）で、すべての項目が通ることを確かめます。キューの準備には十数分〜数十分かかります。
+6. 中の合成データも消えているので、受講者は `99_cleanup`（消す）→ `00_setup` を流し直します。
+
 ## 2. 外部ロケーションとカタログ
 
 参考：外部ロケーション（[AWS](https://docs.databricks.com/aws/ja/connect/unity-catalog/cloud-storage/external-locations)）、カタログの作成（[AWS](https://docs.databricks.com/aws/ja/catalogs/create-catalog)）、管理されたストレージの場所（[AWS](https://docs.databricks.com/aws/ja/connect/unity-catalog/cloud-storage/managed-storage)）
