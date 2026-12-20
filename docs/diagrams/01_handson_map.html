@@ -22,19 +22,19 @@
   <div class="map">
     <div class="box src k-file">検査結果のファイル<small>ヘッダー・明細・検査項目マスタ・品目マスタ。毎日 S3 に届く</small></div>
     <div class="arrow"></div>
-    <div class="box c"><h2>C. COPY INTO <span class="ch">02・04章</span></h2><p>届いたファイルだけを取り込み、MERGE で Bronze → Silver → Gold に（パイプライン版は付録 A4）</p></div>
+    <div class="box b"><h2>B. COPY INTO</h2><p>届いたファイルだけを取り込み、MERGE で Bronze → Silver → Gold に</p></div>
 
     <div class="box src k-file">検査規格書・検査機の校正記録・不具合報告書<small>PDF</small></div>
     <div class="arrow"></div>
-    <div class="box c"><h2>C. read_files ＋ ai_parse_document <span class="ch">03章</span></h2><p>PDF を読んでテキストにし、要約と規格値の抜き出しをする</p></div>
+    <div class="box b"><h2>B. read_files ＋ ai_parse_document</h2><p>PDF を読んでテキストにし、要約と規格値の抜き出しをする</p></div>
 
     <div class="box src k-db">MES の DB<small>テスタの台帳・検査結果</small></div>
     <div class="arrow"></div>
-    <div class="box a"><h2>A. Federation <span class="ch">付録 A1</span></h2><p>コピーせずに読む。履歴をためるなら B. Lakeflow Connect で差分を取り込む</p></div>
+    <div class="box a"><h2>A. Lakehouse Federation</h2><p>コピーせずに読む。履歴をためるなら B のコネクター（CDC）で差分を取り込む</p></div>
 
     <div class="box src k-iot">検査機の PC<small>検査の結果を1件ずつ</small></div>
     <div class="arrow"></div>
-    <div class="box d"><h2>D. Zerobus <span class="ch">付録 A2</span></h2><p>表へ直接送る。検査の数秒後に表から読める</p></div>
+    <div class="box c"><h2>C. Zerobus Ingest</h2><p>表へ直接送る。検査の数秒後に表から読める</p></div>
 
   </div>
 </div>

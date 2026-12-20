@@ -62,16 +62,16 @@
 | Lakeflow Connect：Google Drive（マネージド） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/google-drive |
 | Lakeflow Connect：OneDrive（マネージド） | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/onedrive |
 | SFTP から取り込む（標準のコネクター） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/sftp |
-| SharePoint・Google Drive から Auto Loader・`read_files` で読む（標準のコネクター） | 表記なし | C | https://docs.databricks.com/aws/en/ingestion/sharepoint 、https://docs.databricks.com/aws/en/ingestion/google-drive |
+| SharePoint・Google Drive から Auto Loader・`read_files` で読む（標準のコネクター） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/sharepoint 、https://docs.databricks.com/aws/en/ingestion/google-drive |
 | Lakeflow Connect：Kafka | **Beta**（ワークスペースの **プレビュー** で **Lakeflow Connect for Kafka** を有効にする） | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/kafka |
 | Lakeflow Connect：RabbitMQ | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/rabbitmq |
 | カスタムコネクター | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/custom-connectors |
 | コミュニティのコネクター | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/community-connectors |
-| Structured Streaming：Kafka | 表記なし | C | https://docs.databricks.com/aws/en/connect/streaming/kafka/ |
-| Structured Streaming：Kinesis | 表記なし | C | https://docs.databricks.com/aws/en/connect/streaming/kinesis |
-| Zerobus Ingest：MQTT | GA（ページに「generally available」と記載。ワークスペースによっては **プレビュー** で有効にする） | D | https://docs.databricks.com/aws/en/ingestion/zerobus-mqtt |
-| Zerobus Ingest：Kafka 互換の API | 表記なし | D | https://docs.databricks.com/aws/en/ingestion/zerobus-kafka |
-| ファイルのアップロード | 表記なし | D | https://docs.databricks.com/aws/en/ingestion/create-or-modify-table |
+| Structured Streaming：Kafka | 表記なし | B | https://docs.databricks.com/aws/en/connect/streaming/kafka/ |
+| Structured Streaming：Kinesis | 表記なし | B | https://docs.databricks.com/aws/en/connect/streaming/kinesis |
+| Zerobus Ingest：MQTT | GA（ページに「generally available」と記載。ワークスペースによっては **プレビュー** で有効にする） | C | https://docs.databricks.com/aws/en/ingestion/zerobus-mqtt |
+| Zerobus Ingest：Kafka 互換の API | 表記なし | C | https://docs.databricks.com/aws/en/ingestion/zerobus-kafka |
+| ファイルのアップロード | 表記なし | C | https://docs.databricks.com/aws/en/ingestion/create-or-modify-table |
 | ボリューム（外部ボリューム） | 表記なし | A | https://docs.databricks.com/aws/en/volumes/ |
 | Lakehouse Federation：SQL Server・MySQL・Oracle・Teradata | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/sql-server 、https://docs.databricks.com/aws/en/query-federation/mysql 、https://docs.databricks.com/aws/en/query-federation/oracle 、https://docs.databricks.com/aws/en/query-federation/teradata |
 | Lakehouse Federation：Snowflake・Amazon Redshift・BigQuery | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/snowflake 、https://docs.databricks.com/aws/en/query-federation/redshift 、https://docs.databricks.com/aws/en/query-federation/bigquery |

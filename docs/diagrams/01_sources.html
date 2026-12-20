@@ -4,7 +4,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="height" content="800">
+<meta name="height" content="850">
 <link rel="stylesheet" href="style.css">
 <style>
   table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
@@ -28,53 +28,47 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>データの置き場ごとに、使える Databricks の機能（列は2つの軸の4区分）</h1>
+  <h1>データの置き場ごとに、使える Databricks の機能（列は2つの軸の3区分）</h1>
   <table>
-    <colgroup><col style="width:250px"><col><col><col><col></colgroup>
+    <colgroup><col style="width:230px"><col style="width:380px"><col style="width:520px"><col></colgroup>
     <thead><tr>
       <th>データの置き場</th>
-      <th class="qa">A. コピーしない<small>Databricks から、その場で読む</small></th>
-      <th class="qb">B. 取り込む：マネージド<small>Lakeflow Connect のコネクター</small></th>
-      <th class="qc">C. 取り込む：コード<small>SQL・Python で取りに行く</small></th>
-      <th class="qd">D. 発生元から送る<small>送る側が書き込む</small></th>
+      <th>A. <span class="term-a"></span><small>Databricks から、元の場所のまま SQL で読む</small></th>
+      <th>B. 取り込む<small>Databricks が取りに行く（コネクターでもコードでも）</small></th>
+      <th>C. 発生元から送る<small>送る側が表に書き込む</small></th>
     </tr></thead>
     <tr>
-      <td class="src k-db"><b>DB・DWH</b><small>MES・ERP の DB、DWH</small></td>
-      <td><div class="fn"><b>Lakehouse Federation</b><span>MES の DB の表をコピーせずに SQL で読む</span></div><div class="fn"><b>OpenSharing</b><span>仕入先と、コピーを渡さずに表を共有する</span></div></td>
-      <td><div class="fn"><b>DB のコネクター（CDC）</b><span>MES の DB の検査結果を変わった行だけ取り込む</span></div><div class="fn"><b>クエリーベースのコネクター</b><span>CDC が使えない DB の表を定期的に取り込む</span></div></td>
-      <td class="none">—</td>
+      <td class="src k-db"><b>DB・DWH</b><small>業務システム・基幹システムの DB、DWH</small></td>
+      <td><div class="fn"><b>Lakehouse Federation</b><span>業務システムの DB の表をコピーせずに SQL で読む</span></div><div class="fn"><b>OpenSharing</b><span>取引先と、コピーを渡さずに表を共有する</span></div></td>
+      <td><div class="fn"><b>DB のコネクター（CDC）</b><span>コネクターで、変わった行だけを取り込み続ける</span></div><div class="fn"><b>クエリーベースのコネクター</b><span>コネクターで、CDC が使えない DB の表を定期的に取り込む</span></div></td>
       <td class="none">—</td>
     </tr>
     <tr>
       <td class="src k-file"><b>ストレージ</b><small>S3、SFTP、手元のファイル</small></td>
-      <td><div class="fn"><b>外部ボリューム・read_files</b><span>S3 の CSV・PDF を置いたまま読む</span></div></td>
-      <td><div class="fn"><b>SFTP のコネクター</b><span>SFTP サーバーのファイルを取り込む</span></div></td>
-      <td><div class="fn"><b>COPY INTO・Auto Loader</b><span>毎日届く検査の CSV を新しい分だけ取り込む</span></div></td>
+      <td><div class="fn"><b>外部ボリューム・read_files</b><span>S3 の CSV や PDF を置いたまま読む</span></div></td>
+      <td><div class="fn"><b>SFTP のコネクター</b><span>コネクターで、SFTP サーバーのファイルを取り込む</span></div><div class="fn"><b>COPY INTO・Auto Loader</b><span>コードで、毎日届く CSV の新しい分だけを取り込む</span></div></td>
       <td><div class="fn"><b>ファイルのアップロード</b><span>手元の Excel を画面から表にする</span></div></td>
     </tr>
     <tr>
       <td class="src k-saas"><b>SaaS</b><small>Salesforce・ServiceNow、SharePoint</small></td>
       <td><div class="fn"><b>Lakehouse Federation</b><span>Salesforce の顧客データをコピーせずに読む</span></div></td>
-      <td><div class="fn"><b>SaaS・ファイルのコネクター</b><span>保守の依頼や、SharePoint の規格書を取り込む</span></div></td>
-      <td><div class="fn"><b>Auto Loader・read_files</b><span>SharePoint の文書を直接読んで取り込む</span></div></td>
+      <td><div class="fn"><b>SaaS・ファイルのコネクター</b><span>コネクターで、Salesforce の顧客データや SharePoint の文書を取り込む</span></div><div class="fn"><b>Auto Loader・read_files</b><span>コードで、SharePoint の文書を直接読んで取り込む</span></div></td>
       <td class="none">—</td>
     </tr>
     <tr>
       <td class="src k-stream"><b>ストリームの基盤</b><small>Kafka・Kinesis</small></td>
       <td class="none">—</td>
-      <td><div class="fn"><b>ストリーミングのコネクター</b><span>Kafka のトピックを表に取り込み続ける</span></div></td>
-      <td><div class="fn"><b>Structured Streaming</b><span>Kafka・Kinesis のメッセージをコードで取り込む</span></div></td>
-      <td><div class="fn"><b>Zerobus Ingest</b><span>Kafka のプロデューサーから、表に直接送る</span></div></td>
+      <td><div class="fn"><b>ストリーミングのコネクター</b><span>コネクターで、Kafka のトピックを取り込み続ける</span></div><div class="fn"><b>Structured Streaming</b><span>コードで、Kafka・Kinesis のメッセージを取り込む</span></div></td>
+      <td><div class="fn"><b>Zerobus Ingest</b><span>Kafka のプロデューサーから表に直接送る</span></div></td>
     </tr>
     <tr>
-      <td class="src k-iot"><b>発生元の設備・アプリ</b><small>検査機の PC、センサー</small></td>
+      <td class="src k-iot"><b>発生元のアプリ・機器</b><small>アプリ、センサー</small></td>
       <td class="none">—</td>
       <td class="none">—</td>
-      <td class="none">—</td>
-      <td><div class="fn"><b>Zerobus Ingest</b><span>検査機の PC から、結果を1件ずつ表に書く</span></div></td>
+      <td><div class="fn"><b>Zerobus Ingest</b><span>アプリやセンサーのイベントを1件ずつ表に書く</span></div></td>
     </tr>
   </table>
-  <div class="foot">SharePoint などの文書の置き場は SaaS に、ほかの組織の表（OpenSharing）は DB・DWH に含めた。</div>
+  <div class="foot">SharePoint などの文書の置き場は SaaS に、ほかの組織の表（OpenSharing）は DB・DWH に含めた。B の説明の「コネクターで」「コードで」が、取り込み方の違い。</div>
 </div>
 </body>
 </html>

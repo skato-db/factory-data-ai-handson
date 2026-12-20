@@ -4,7 +4,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="height" content="785">
+<meta name="height" content="725">
 <link rel="stylesheet" href="style.css">
 <style>
   .grid { display: grid; grid-template-columns: 150px 1fr 1fr; gap: 12px; }
@@ -19,7 +19,7 @@
        display: flex; align-items: center; gap: 8px; }
   .f .nm { flex: 1; }
   .f .nm b { font-size: 18px; }
-  .f .nm small { color: #5A6B7B; font-size: 13px; }
+  .f .nm small { color: #5A6B7B; font-size: 15px; }
   .f .ks { white-space: nowrap; }
   .none { border: 2px dashed #C5CED6; border-radius: 12px; color: #8795A1; font-size: 16px;
           display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px; flex: 1; }
@@ -33,37 +33,34 @@
   <h1>2つの軸の上に機能を置く（丸の色は、使えるデータの置き場）</h1>
   <div class="grid">
     <div class="axis corner">縦：誰が動かすか<br>横：データを動かすか</div>
-    <div class="axis">コピーしない<small>その場で読む。常に最新</small></div>
+    <div class="axis"><span class="term-a"></span><small>元の場所のまま読む。常に最新</small></div>
     <div class="axis">取り込む<small>Delta の表にためる</small></div>
 
     <div class="axis">Databricks<br>が取りに行く</div>
     <div class="cell">
       <div class="quad a" style="flex:1">
-        <h2>A. その場で読む</h2>
+        <h2>A. <span class="term-a"></span></h2>
         <div class="f"><span class="nm"><b>Lakehouse Federation</b></span><span class="ks"><span class="dot k-db"></span><span class="dot k-saas"></span></span></div>
         <div class="f"><span class="nm"><b>外部ボリューム・read_files</b></span><span class="ks"><span class="dot k-file"></span></span></div>
         <div class="f"><span class="nm"><b>OpenSharing</b></span><span class="ks"><span class="dot k-db"></span></span></div>
       </div>
     </div>
     <div class="cell">
-      <div class="quad b">
-        <h2>B. マネージドのコネクター（Lakeflow Connect）</h2>
-        <div class="f"><span class="nm"><b>DB のコネクター（CDC）・クエリーベース</b></span><span class="ks"><span class="dot k-db"></span></span></div>
-        <div class="f"><span class="nm"><b>SaaS・ファイルのコネクター</b></span><span class="ks"><span class="dot k-saas"></span><span class="dot k-file"></span></span></div>
-        <div class="f"><span class="nm"><b>ストリーミングのコネクター</b></span><span class="ks"><span class="dot k-stream"></span></span></div>
-      </div>
-      <div class="quad c">
-        <h2>C. コードで取りに行く</h2>
-        <div class="f"><span class="nm"><b>COPY INTO・Auto Loader</b></span><span class="ks"><span class="dot k-file"></span><span class="dot k-saas"></span></span></div>
-        <div class="f"><span class="nm"><b>Structured Streaming</b></span><span class="ks"><span class="dot k-stream"></span></span></div>
+      <div class="quad b" style="flex:1">
+        <h2>B. 取り込む</h2>
+        <div class="f"><span class="nm"><b>DB のコネクター（CDC）・クエリーベース</b><small>　コネクターで取り込む</small></span><span class="ks"><span class="dot k-db"></span></span></div>
+        <div class="f"><span class="nm"><b>SaaS・ファイルのコネクター</b><small>　コネクターで取り込む</small></span><span class="ks"><span class="dot k-saas"></span><span class="dot k-file"></span></span></div>
+        <div class="f"><span class="nm"><b>ストリーミングのコネクター</b><small>　コネクターで取り込む</small></span><span class="ks"><span class="dot k-stream"></span></span></div>
+        <div class="f"><span class="nm"><b>COPY INTO・Auto Loader</b><small>　コードで取り込む</small></span><span class="ks"><span class="dot k-file"></span><span class="dot k-saas"></span></span></div>
+        <div class="f"><span class="nm"><b>Structured Streaming</b><small>　コードで取り込む</small></span><span class="ks"><span class="dot k-stream"></span></span></div>
       </div>
     </div>
 
     <div class="axis">発生元から<br>送る</div>
-    <div class="cell"><div class="none">（送る側がコピーしないで済ませる方式はない）</div></div>
+    <div class="cell"><div class="none">（この組み合わせの方式はない）</div></div>
     <div class="cell">
-      <div class="quad d">
-        <h2>D. 発生元から送る</h2>
+      <div class="quad c">
+        <h2>C. 発生元から送る</h2>
         <div class="f"><span class="nm"><b>Zerobus Ingest</b></span><span class="ks"><span class="dot k-iot"></span><span class="dot k-stream"></span></span></div>
         <div class="f"><span class="nm"><b>ファイルのアップロード</b></span><span class="ks"><span class="dot k-file"></span></span></div>
       </div>
@@ -71,7 +68,7 @@
   </div>
   <div class="legend" style="margin-top:6px"><b>置き場：</b>
     <span><span class="dot k-db"></span>DB・DWH</span><span><span class="dot k-file"></span>ストレージ</span><span><span class="dot k-saas"></span>SaaS</span>
-    <span><span class="dot k-stream"></span>ストリームの基盤</span><span><span class="dot k-iot"></span>発生元の設備・アプリ</span>
+    <span><span class="dot k-stream"></span>ストリームの基盤</span><span><span class="dot k-iot"></span>発生元のアプリ・機器</span>
   </div>
 </div>
 </body>
