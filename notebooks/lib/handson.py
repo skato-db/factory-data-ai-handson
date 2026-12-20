@@ -23,6 +23,8 @@ DEFAULTS = {
     "llm_endpoint": "",  # 空なら、使えるものから自動で選ぶ
     "warehouse_id": "",  # 空なら、使える SQL ウェアハウス（サーバーレス）から自動で選ぶ
     "rt_warehouse_id": "",  # 05章：管理者が用意した Lakehouse//RT のウェアハウスの ID
+    "data_size": "s",  # 合成データの規模（s・m・l・tb。factory_handson.synth.PRESETS）。tb は CSV で約1 TB
+    "data_format": "csv",  # 合成データの形式（csv か parquet）
 }
 
 #: ジョブなどの名前の接頭辞

@@ -8,7 +8,7 @@
 ## 狙い
 
 - 工程ごとに分かれた検査結果（ヘッダー・明細・マスタ）を、1つの書き方で増分に取り込み、元のシステムの出力の癖（重複ファイル、再検査の行、`NULL` の文字列、符号付きの数値など）を Silver で直せるようになる。
-- 直行率・工程能力（Cpk）・NG のパレートを Gold にし、ラインの異常や部品のロットの影響を、データと文書の両方からたどれるようになる。
+- 全工程の検査を1つの Gold の表にまとめ、直行率・工程能力（Cpk）・NG のパレートを出し、検査機の校正のずれ、テスタの差、部品のロットの影響を、データと文書の両方からたどれるようになる。
 - 同じ表を、用途に合ったコンピュートで引けるようになる：集計と加工はサーバーレス、現場の端末やアプリからの選択的な照会は **Lakehouse//RT**、自然言語の問いは Genie Agent。
 
 ## 章（予定）
@@ -26,7 +26,7 @@
 | 08 | `08_rag_next` | RAG エージェント（別の教材への案内） | 5分 |
 | 99 | `99_cleanup` | 自分で作ったものを片付ける | 3分 |
 
-付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 設備から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章を SDP のパイプラインにする。
+付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章を SDP のパイプラインにする。
 
 各機能の状態は [docs/feature-status.md](docs/feature-status.md) にあります。
 
@@ -41,7 +41,7 @@
 
 この教材の合成データは実際の工場のデータに近い形にしています。元のデータの名前（表・列・社名・工場など）や値がリポジトリに入らないように、次の3つで止めます。
 
-1. データファイルをコミットしない：`.gitignore` で CSV・zip・parquet・xlsx・PDF などを除く。合成データも `00_setup` や手元で毎回作り、コミットしない。
+1. データファイルをコミットしない：`.gitignore` で CSV・zip・parquet・xlsx などを除く。合成データも `00_setup` や手元で毎回作り、コミットしない。文書の PDF は合成したものだけをコミットする。フックは PDF の中身を読まないので、PDF は禁止語の検査を通した元の文から作る。
 2. 禁止語の検査：Git のフック（`pre-commit`・`commit-msg`・`pre-push`）が `dev/check_denylist.py` を動かし、ステージした内容、ファイル名、コミットのメッセージ、push する前のすべてのファイルに禁止語がないかを見る。データの拡張子のファイルも止める（`git add -f` で `.gitignore` を越えたとき）。
 3. 禁止語の一覧はリポジトリの外に置く：一覧そのものが元の名前を含むため。一覧がないと、フックは失敗する（検査せずに通さない）。
 
@@ -67,7 +67,7 @@ python3 dev/check_denylist.py --all   # 試しに全ファイルを見る
 ```bash
 uv venv && uv pip install -e '.[dev]'
 python -m pytest -q && ruff check . && ruff format --check .
-python -m factory_handson.cli data --out build/synth --scale 1.0   # 合成データを作る（build/ はコミットしない）
+python -m factory_handson.cli data --out build/synth --size s   # 合成データを作る（build/ はコミットしない）
 python3 dev/nb_convert.py notebooks/<名前>.py                       # 下書きの .py を .ipynb（環境バージョン 4）にする
 python3 dev/run_notebook_test.py --profile <p> --upload -p catalog=<c> -p s3_base=s3://<bucket>/<prefix> 00_setup
 ```

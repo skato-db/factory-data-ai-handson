@@ -22,6 +22,9 @@
 | Lakehouse//RT で UC の Python UDF | Beta（一部のリージョン） | （使わない） | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-python-udfs |
 | Statement Execution API | GA（v2 は Lakehouse//RT 向け。状態は05章を作るときに確かめる） | 05 | https://docs.databricks.com/aws/en/dev-tools/sql-execution-tutorial |
 | liquid clustering | GA | 05 | https://docs.databricks.com/aws/en/tables/clustering |
+| 自動の liquid clustering（`CLUSTER BY AUTO`） | GA | 05（紹介） | https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering |
+| 予測的最適化（predictive optimization） | GA | 05（紹介） | https://docs.databricks.com/aws/en/optimizations/predictive-optimization |
+| `OPTIMIZE ... EXTENDED`（キーを選ぶ） | Beta | （使わない） | https://docs.databricks.com/aws/en/tables/operations/optimize-extended |
 | メトリクスビュー | GA | 05（候補） | https://docs.databricks.com/aws/en/metric-views/ |
 | Genie App Builder | **Beta** | 06 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
 | AI/BI ダッシュボード | GA | 06（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
