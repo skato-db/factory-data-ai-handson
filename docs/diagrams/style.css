@@ -18,15 +18,9 @@ h1 { font-size: 28px; margin: 0 0 22px; }
 .src { background: #F4F6F8; border-color: #8795A1; }
 .q { background: #fff; border-color: #5A6B7B; }
 .arrow { color: #5A6B7B; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
-/* 01章：データの置き場の色（01_sources と 01_methods で同じ色にする） */
+/* 01章：データの置き場の色（01_sources と 01_handson_map で同じ色にする） */
 .k-db { --k: #2F6FB3; --kb: #E8F1FB; }
 .k-file { --k: #2E8B57; --kb: #E9F6EE; }
 .k-saas { --k: #D98E04; --kb: #FFF4E0; }
 .k-iot { --k: #C0392B; --kb: #FCE9E8; }
 .k-stream { --k: #B0457F; --kb: #F9EAF2; }
-.dot { display: inline-block; width: 13px; height: 13px; border-radius: 7px; background: var(--k); vertical-align: -1px; margin-right: 3px; }
-/* 状態のしるし */
-.s { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 6px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; line-height: 1.6; }
-.s-ga { color: #3C4A57; border: 1.5px solid #8795A1; background: #fff; }
-.s-pp { color: #8A5A00; border: 1.5px solid #D98E04; background: #FFF4E0; }
-.s-beta { color: #A3261B; border: 1.5px solid #C0392B; background: #FCE9E8; }
