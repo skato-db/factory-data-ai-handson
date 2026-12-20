@@ -7,7 +7,7 @@
   python3 dev/run_notebook_test.py --profile <p> --upload
   # 00_setup に設定を渡して流し、続けて各章を流す
   python3 dev/run_notebook_test.py --profile <p> -p catalog=<c> -p s3_base=s3://<bucket>/<prefix> 00_setup
-  python3 dev/run_notebook_test.py --profile <p> 02_autoloader_medallion 03_spec_docs_ai
+  python3 dev/run_notebook_test.py --profile <p> 02_ingest_medallion 03_docs_ai
 """
 
 from __future__ import annotations

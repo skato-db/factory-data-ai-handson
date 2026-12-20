@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 00 | `00_setup` | 設定を入れ、自分のスキーマ・ボリュームを作り、合成の検査データを作って置く | 15分 |
 | 01 | `01_extraction_overview` | データを入れる方式を、データの置き場と3つの区分（その場で読む・取り込む・発生元から送る）で整理し、選び方を知る（読むだけ） | 15分 |
-| 02 | `02_autoloader_medallion` | 検査結果のファイルを SQL（COPY INTO・MERGE INTO）で増分に取り込み、Bronze → Silver → Gold（製造番号×検査項目×検査日時の1表）にし、メトリクスビューで直行率・NG 率・Cpk を定義する | 35分 |
+| 02 | `02_ingest_medallion` | 検査結果のファイルを SQL（COPY INTO・MERGE INTO）で増分に取り込み、Bronze → Silver → Gold（製造番号×検査項目×検査日時の1表）にし、メトリクスビューで直行率・NG 率・Cpk を定義する | 35分 |
 | 03 | `03_docs_ai` | 検査規格書・検査機の校正記録・不具合報告書の PDF を `ai_parse_document` と `ai_query` で読み、規格値をマスタと突き合わせる | 15分 |
 | 04 | `04_jobs_schedule` | 02と03を Lakeflow Jobs でつなぎ、毎朝自動で流す | 15分 |
 | 05 | `05_lakehouse_rt` | **Lakehouse//RT**（Public Preview）で、製造番号やラインで絞った照会を1秒未満で返し、サーバーレスと速さを比べる | 25分 |
