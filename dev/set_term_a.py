@@ -2,7 +2,7 @@
 
 使い方: python3 dev/set_term_a.py <新しい名前>
 - 図：docs/diagrams/style.css の --term-a を替える（図の HTML は <span class="term-a"> で参照する）
-- 本文：notebooks/01_extraction_overview.ipynb の今の名前を、新しい名前に替える
+- 本文：notebooks/01_ingestion_overview.ipynb の今の名前を、新しい名前に替える
 そのあと dev/render_diagrams.sh で図を作り直す。
 """
 
@@ -14,7 +14,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSS = ROOT / "docs/diagrams/style.css"
-NOTEBOOK = ROOT / "notebooks/01_extraction_overview.ipynb"
+NOTEBOOK = ROOT / "notebooks/01_ingestion_overview.ipynb"
 PATTERN = re.compile(r'--term-a: "([^"]+)";')
 
 
