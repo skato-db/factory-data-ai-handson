@@ -21,7 +21,7 @@
 | 02 `02_autoloader_medallion` | 02 `02_ingest_medallion`（名前を替えた） | 1日1ファイルの走行サマリー → ヘッダー・明細・検査項目マスタ・品目マスタ（4本）。車両版と同じく、表を1つずつ SQL のセルで宣言する：Bronze は `STREAM read_files` のストリーミングテーブル（`nullValue => 'NULL'`、`schemaHints`。数値でない測定値は `_rescued_data` に残り、期待値で数える）、Silver は `FLOW AUTO CDC`（キーごとに `updated_at` が新しい行）、マスタ2本と Gold はマテリアライズドビュー（Gold は `CLUSTER BY (unit_serial)`。05章の RT もこの表を読む）。直行率・NG 率はメトリクスビュー1つ（`mv_inspection`、YAML をセルに書く）。仕込みの問いは1つ（機種）。ストリーミングテーブルとマテリアライズドビューが何者かを、2文と図1枚で示す。`COPY INTO`・`MERGE` の書き方は付録 A4 | ストリーミングテーブル・マテリアライズドビュー（表記なし）、`FLOW AUTO CDC`（表記なし）、期待値（表記なし）、`read_files`（表記なし）、メトリクスビュー（表記なし） |
 | 03 `03_spec_docs_ai` | 03 `03_docs_ai` | 仕様書 → 検査規格書・検査機の校正記録・不具合報告書。車両版と同じく、テキストの表 `inspection_docs_text` と要約の表 `inspection_docs` の2つ。規格値の抜き出しとマスタとの照合は付録 A5 | `ai_parse_document`（表記なし）、`ai_query`（表記なし） |
 | 04 `04_jobs_schedule` | 04 `04_jobs_schedule` | 車両版と同じく、02章と03章のノートブックを2つのタスクにする（画面で作るのを主にし、コードは短く）。次の日の分を `dbutils.fs.cp` で置いて流し、NG が増え始める仕込みを、ここで見せる | Lakeflow Jobs のスケジュール（表記なし）、ファイル到着のトリガー（表記なし、紹介だけ） |
-| 05 `05_mdf4_impulse` | **05 `05_lakehouse_rt`（新しい章）** | MDF4 と impulse は外す（走行データ固有）。代わりに Lakehouse//RT で、製造番号で絞った `SELECT` を1秒未満で返す。SQL エディタで2つのウェアハウスを見比べるのを主にし、API の呼び出しは1つのセル（10行）にする。表は作らず、02章の Gold（MV、`CLUSTER BY (unit_serial)`）を読む | **Lakehouse//RT（Public Preview）**、Statement Execution API（表記なし）、liquid clustering（GA、ページに記載） |
+| 05 `05_mdf4_impulse` | **05 `05_lakehouse_rt`（新しい章）** | MDF4 と impulse は外す（走行データ固有）。代わりに Lakehouse//RT で、製造番号で絞った `SELECT` を1秒未満で返す。照会は `notebooks/05_queries/` の SQL のファイル（雛形）にし、ノートブックが自分のカタログ・スキーマと製造番号・日を入れたものを `05_queries/mine/`（Git の管理の外）に作る。受講者はそのファイルを SQL エディタで開き、ウェアハウスを替えて流し、時間を見比べる（SQL は書かない）。API の呼び出しは1つのセル。表は作らず、02章の Gold（MV、`CLUSTER BY (unit_serial)`）を読む | **Lakehouse//RT（Public Preview）**、Statement Execution API（表記なし）、liquid clustering（GA、ページに記載） |
 | 06 `06_app_builder` | 07 `07_app_builder`（06章と入れ替えた） | 走行の振り返り → 品質の振り返り。概要・パレート・テスタの比較（メトリクスビュー `mv_inspection`、分布は Gold）、製造番号で探す（RT で Gold）、機種・仕向けの絞り込み、06章の Genie Agent に質問。代わりのダッシュボードは `notebooks/lib/dashboard.lvdash.json` を読んで作る | Genie App Builder（**Beta**）、AI/BI ダッシュボード（表記なし、代わり） |
 | 07 `07_genie_agent` | 06 `06_genie_agent`（07章と入れ替えた。アプリのチャットが Agent の ID を使うため） | 表と文書を工場向けにする。メトリクスビュー・Gold・品目マスタ・文書の表と、文書のボリュームを付ける。画面で作るのを主にし、API で作るセルは定義をそのまま書く（指示は `notebooks/lib/genie_instructions.md`）。「L02 の NG が増えた理由」を、データと検査機の校正記録・不具合報告書からたどる | Genie Agents（表記なし）、ボリュームのファイルの分析（表記なし。東京は cross-Geo processing が要る） |
 | 08 `08_rag_next` | 08 `08_rag_next` | 案内先の題材を、作業標準書・不具合報告書の検索にする | （案内だけ） |
@@ -59,7 +59,7 @@
 ### 章の流れ
 
 1. 引く表：02章の Gold（マテリアライズドビュー、`CLUSTER BY (unit_serial)`）。05章では表を作らない。
-2. SQL エディタで、Lakehouse//RT とサーバーレスのウェアハウスに同じ照会（`WHERE unit_serial = :serial`）を流し、時間を見比べる（主な手順。画面の画像を入れる）。
+2. ノートブックのセルが、雛形（`notebooks/05_queries/*.sql`）に自分のカタログ・スキーマと製造番号・日を入れたファイルを `05_queries/mine/` に作り、SQL エディタで開くリンクを出す。受講者はファイルを開き、ウェアハウスを Lakehouse//RT とサーバーレスに替えて流し、時間を見比べる（主な手順。画面の画像を入れる）。SQL のファイルの画面には、カタログ・スキーマを選ぶ欄がなく、パラメーターも実行するまで入力欄が出ないため、値を入れたファイルを作る方法にした。
 3. アプリと同じ形で呼ぶ：Statement Execution API に、パラメーター付きの `SELECT` を2つのウェアハウスへ送り、2回目の時間を出す（1つのセル）。Lakehouse//RT は結果を返し終えた文を `CLOSED` で返し、形式を指定しないと Arrow で返すので、`JSON_ARRAY` を指定する。
 4. 規模ごとの目安（`system.query.history` の中央値）は、表で示す（受講者は計らない）。
 

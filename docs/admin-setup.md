@@ -91,21 +91,47 @@ GRANT CREATE EXTERNAL VOLUME, READ FILES, WRITE FILES ON EXTERNAL LOCATION facto
 
 参考：Lakehouse Real-Time（[AWS](https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time)）、ワークスペースのプレビューの管理（[AWS](https://docs.databricks.com/aws/ja/admin/workspace-settings/manage-previews)）
 
-Lakehouse//RT は Public Preview です（[feature-status.md](feature-status.md)）。
+ワークスペースの管理者が、受講者全員で使うウェアハウスを1つ作ります（受講者は作りません）。前提として、ワークスペースの **プレビュー** で **Lakehouse RT** を有効にします（状態は [feature-status.md](feature-status.md)）。画像の赤枠が、押す場所・入れる場所です。
 
-1. ワークスペースの管理者が、**設定** → **プレビュー** で **Lakehouse RT** を有効にします。
-2. **コンピュート** → **SQL ウェアハウス** → **SQL ウェアハウスを作成** → **Real-Time** を選び、受講者全員で使うウェアハウスを1つ作ります（Query size は **Small**、自動停止は短く）。CLI で作るときは次のとおりです。
+1. 右上の自分のアイコン → **プレビュー** を開き、**Lakehouse RT** を **オン** にします。
 
-   ```bash
-   databricks warehouses create --json '{"name": "factory-handson-rt", "warehouse_type": "REALTIME",
-     "cluster_size": "Small", "auto_stop_mins": 5, "enable_serverless_compute": true, "max_num_clusters": 1}'
-   ```
+   ![プレビューで Lakehouse RT をオンにする](images/admin_rt_0.png)
 
-3. 受講者のグループに **Can use** を付け、ウェアハウスの ID を `rt_warehouse_id` として伝えます。
-4. 05章では、受講者が `system.query.history` を読んで、ウェアハウスごとの速さを比べます。読めるようにするときは、メタストアの管理者が `system` カタログの `query` スキーマに `USE SCHEMA`・`SELECT` を付けます（読めなくても、ノートブックで測った時間で比べられます）。
-5. 運用の紹介として、カタログで予測的最適化（predictive optimization）を有効にしておくとよいです（任意）。
+2. 左のメニューの **SQL ウェアハウス** を開き、**SQL ウェアハウスを作成** を押します。
 
-Lakehouse//RT は読み取り（`SELECT`）だけで、表を作れません。05章の表は、受講者がサーバーレスのノートブックで作ります。動いている間は費用がかかるので、ハンズオンの後は止めるか消します。
+   ![SQL ウェアハウスを作成](images/admin_rt_1.png)
+
+3. 名前（例 `factory-handson-rt`）を入れ、タイプに **リアルタイム** を選びます。
+
+   ![タイプでリアルタイムを選ぶ](images/admin_rt_2.png)
+
+4. **詳細オプション** を開き、サイズに一番小さい **S** を選びます。オートスケールのつまみは左の端（最小）にします。
+
+   ![サイズを S にする](images/admin_rt_3.png)
+
+5. **自動停止** を短く（例 5 分）します。
+
+   ![自動停止を短くする](images/admin_rt_4.png)
+
+6. **作成** を押します。続けて出る **権限管理** で、受講者のグループを入れて **使用可能**（Can use）を付けます。
+
+   ![作成する](images/admin_rt_5.png)
+
+   ![受講者のグループに使用可能を付ける](images/admin_rt_6.png)
+
+7. 名前の横の **ID** を控え、受講者に `rt_warehouse_id` として伝えます。
+
+   ![ウェアハウスの ID](images/admin_rt_7.png)
+
+CLI で作るときは次のとおりです（権限は画面か `databricks permissions` で付けます）。
+
+```bash
+databricks warehouses create --json '{"name": "factory-handson-rt", "warehouse_type": "REALTIME",
+  "cluster_size": "Small", "auto_stop_mins": 5, "enable_serverless_compute": true, "max_num_clusters": 1}'
+```
+
+- 05章の「規模ごとの目安」は、`system.query.history` で計った値です。受講者は計らないので、`system` カタログの権限は要りません。
+- Lakehouse//RT は読み取り（`SELECT`）だけで、表を作れません。05章で読む表は、受講者が02章で作ります。動いている間は費用がかかるので、ハンズオンの後は止めるか消します。
 
 ## 5. プレビューと設定（ワークスペースの管理者）
 
