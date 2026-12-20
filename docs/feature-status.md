@@ -58,6 +58,8 @@
 | Lakeflow Connect：Salesforce | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/salesforce |
 | Lakeflow Connect：ServiceNow | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/servicenow-overview |
 | Lakeflow Connect：Workday Reports | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/workday-reports |
+| Lakeflow Connect：Google Analytics | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/google-analytics |
+| Lakeflow Connect のファイル・ストリーミングの分け方（マネージドのコネクターと、SQL・Spark の API） | — | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/file-connectors-overview 、https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/streaming-overview |
 | Lakeflow Connect：SharePoint（マネージド） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sharepoint |
 | Lakeflow Connect：Google Drive（マネージド） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/google-drive |
 | Lakeflow Connect：OneDrive（マネージド） | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/onedrive |
@@ -76,4 +78,5 @@
 | Lakehouse Federation：SQL Server・MySQL・Oracle・Teradata | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/sql-server 、https://docs.databricks.com/aws/en/query-federation/mysql 、https://docs.databricks.com/aws/en/query-federation/oracle 、https://docs.databricks.com/aws/en/query-federation/teradata |
 | Lakehouse Federation：Snowflake・Amazon Redshift・BigQuery | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/snowflake 、https://docs.databricks.com/aws/en/query-federation/redshift 、https://docs.databricks.com/aws/en/query-federation/bigquery |
 | Lakehouse Federation：Salesforce Data 360 | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/salesforce-data-cloud |
+| Lakehouse Federation：Workday Data Connect（カタログのフェデレーション） | **Beta**（ワークスペースの **プレビュー** で **Workday Data Connect Connector** を有効にする） | A | https://docs.databricks.com/aws/en/query-federation/workday-data-connect |
 | OpenSharing（旧 Delta Sharing） | 表記なし（メールでの共有などは Beta） | A | https://docs.databricks.com/aws/en/opensharing/ |
