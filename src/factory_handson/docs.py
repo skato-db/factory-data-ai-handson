@@ -31,6 +31,9 @@ TYPE_LABEL = {
     "calibration": "検査機の校正記録",
     "defect": "不具合報告書",
     "change": "4M 変更連絡書",
+    "drawing": "工作図",
+    "qc-plan": "QC工程表",
+    "fmea": "工程 FMEA",
 }
 
 # 印影と署名の名字（架空）。役割ごとに決めておく
@@ -85,8 +88,8 @@ def _font_css(font_dir: pathlib.Path | None) -> str:
 @dataclass
 class Doc:
     doc_no: str
-    rev: int
-    doc_type: str  # spec / calibration / defect / change
+    rev: int | str  # 図面は改訂の記号（D など）
+    doc_type: str  # TYPE_LABEL のキー
     slug: str
     title: str
     issued: str
@@ -94,6 +97,9 @@ class Doc:
     body: str  # HTML（<body> の中身）
     landscape: bool = False
     scan: bool = False  # 手で記入してスキャンした見た目の画像の PDF にする
+    sheet: str | None = (
+        None  # 図面の用紙（"A3"）。body は枠と表題欄を含む SVG で、ヘッダー・フッターを付けない
+    )
     #: 文書に書いた、データの中の名前（テスタの ID、ライン、ロット、機種、検査工程）。テストで合成データと突き合わせる
     refers: list[str] = field(default_factory=list)
 
@@ -1377,7 +1383,9 @@ def _change_doc() -> Doc:
 
 
 def build_docs() -> list[Doc]:
-    return _spec_docs() + _calibration_docs() + _defect_docs()
+    from factory_handson import docs_eng  # 工作図・QC工程表・工程 FMEA（付録の章）
+
+    return _spec_docs() + _calibration_docs() + _defect_docs() + docs_eng.build()
 
 
 # ---------------------------------------------------------------- HTML と PDF
@@ -1406,10 +1414,20 @@ table.appr td.seal { height: 15.5mm; text-align: center; padding: 0; }
 .form td { height: 9mm; }
 .hand { font-family: 'H', cursive; color: #1d2b64; font-size: 11.5pt; }
 td.memo { height: 12mm; }
+.dense-wrap td, .dense-wrap th { padding: 1px 3px; font-size: 7.2pt; }
+.fmea td, .fmea th { padding: 1px 2px; font-size: 6.9pt; line-height: 1.25; }
+.hist2 td { font-size: 7.4pt; padding: 0 4px; }
+td.apH { background: #f4b6b6; font-weight: bold; } td.apM { background: #fde9a9; } td.apL { background: #d5ecd4; }
 """
 
 
 def render_html(d: Doc, font_dir: pathlib.Path | None = None) -> str:
+    if d.sheet:
+        return (
+            f"<!DOCTYPE html><html lang='ja'><head><meta charset='utf-8'><title>{_e(d.title)}</title>"
+            f"<style>{_font_css(font_dir)}@page {{ size: {d.sheet} landscape; margin: 0 }} body {{ margin: 0 }}"
+            f" svg {{ display: block }}</style></head><body>{d.body}</body></html>"
+        )
     size = "A4 landscape" if d.landscape else "A4"
     margin_box = "font-family:'G';font-size:7pt;color:#333"
     page = (
