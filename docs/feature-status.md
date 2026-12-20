@@ -1,44 +1,79 @@
-# 使う機能の状態（GA / Preview / Beta）
+# 使う機能の状態（Preview / Beta の表記）
 
-2026-12-17 に（メトリクスビューの行は 2026-12-18 に）、公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。
-ページの冒頭に Preview・Beta の表記がないものを GA とした。各章を作るとき、ハンズオンの前に、もう一度確かめる。
+公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。最初は 2026-12-17 に（メトリクスビューの行は 2026-12-18 に）確かめ、2026-12-20 にすべての行を確かめ直した。
+ページの冒頭や機能の行に Preview・Beta の表記がないものは「表記なし」と書く（GA とみなせることが多いが、ページには書いていない）。ページに「generally available」と書いてあるものだけを GA と書く。
+各章を作るとき、ハンズオンの前に、もう一度確かめる。
 
 | 機能 | 状態 | 使う章 | 根拠 |
 |---|---|---|---|
-| Auto Loader（`cloudFiles`） | GA | 02 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/ |
-| `read_files` | GA | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/read_files |
-| ストリーミングテーブル・マテリアライズドビュー | GA | 02・05 | https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
-| `try_cast` | GA | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/try_cast |
-| `COPY INTO` | GA | 02・04 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/ |
-| `MERGE INTO` | GA | 02・04 | https://docs.databricks.com/aws/en/sql/language-manual/delta-merge-into |
-| `AUTO CDC`（Python の `create_auto_cdc_flow`） | GA | 付録 A4 | https://docs.databricks.com/aws/en/ldp/cdc |
-| `ai_parse_document` | GA | 03・付録 A5 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
-| `ai_query` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query |
-| `ai_extract` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_extract |
-| Lakeflow Jobs のスケジュール | GA | 04 | https://docs.databricks.com/aws/en/jobs/scheduled |
-| Lakeflow Jobs のファイル到着のトリガー | GA | 04（紹介） | https://docs.databricks.com/aws/en/jobs/file-arrival-triggers |
+| Auto Loader（`cloudFiles`） | 表記なし（2026-12-20） | 02 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/ |
+| `read_files` | 表記なし（2026-12-20） | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/read_files |
+| ストリーミングテーブル・マテリアライズドビュー | 表記なし（2026-12-20） | 02・05 | https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
+| `try_cast` | 表記なし（2026-12-20） | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/try_cast |
+| `COPY INTO` | 表記なし（2026-12-20） | 02・04 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/ |
+| `MERGE INTO` | 表記なし（2026-12-20） | 02・04 | https://docs.databricks.com/aws/en/sql/language-manual/delta-merge-into |
+| `AUTO CDC`（Python の `create_auto_cdc_flow`） | 表記なし（2026-12-20） | 付録 A4 | https://docs.databricks.com/aws/en/ldp/cdc |
+| `ai_parse_document` | 表記なし（2026-12-20） | 03・付録 A5 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
+| `ai_query` | 表記なし（2026-12-20） | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query |
+| `ai_extract` | 表記なし（2026-12-20） | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_extract |
+| Lakeflow Jobs のスケジュール | 表記なし（2026-12-20） | 04 | https://docs.databricks.com/aws/en/jobs/scheduled |
+| Lakeflow Jobs のファイル到着のトリガー | 表記なし（2026-12-20） | 04（紹介） | https://docs.databricks.com/aws/en/jobs/file-arrival-triggers |
 | **Lakehouse//RT（Lakehouse Real-Time）** | **Public Preview**。ワークスペースの **プレビュー** の **Lakehouse RT** で有効にする。東京（`ap-northeast-1`）で使える。読み取り（`SELECT`）だけ | 05 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time |
 | Lakehouse//RT のリージョン | 東京は対応（表の「Lakehouse Real-Time (Public Preview)」の列） | 05 | https://docs.databricks.com/aws/en/resources/feature-region-support |
 | Lakehouse//RT でアプリ・エージェントから引く | Public Preview | 05 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-applications |
 | Lakehouse//RT で AI/BI ダッシュボード | Public Preview | 05（任意）・06 | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-dashboards |
 | Lakehouse//RT で Lakebase の表を読む | Beta | （参考） | https://docs.databricks.com/aws/en/oltp/projects/query-lakehouse-rt |
 | Lakehouse//RT で UC の Python UDF | Beta（一部のリージョン） | （使わない） | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-python-udfs |
-| Statement Execution API | GA（v2 は Lakehouse//RT 向け。状態は05章を作るときに確かめる） | 05 | https://docs.databricks.com/aws/en/dev-tools/sql-execution-tutorial |
-| liquid clustering | GA | 02（`rt_unit_inspection`）・05 | https://docs.databricks.com/aws/en/tables/clustering |
-| 自動の liquid clustering（`CLUSTER BY AUTO`） | GA | 05（紹介） | https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering |
-| 予測的最適化（predictive optimization） | GA | 05（紹介） | https://docs.databricks.com/aws/en/optimizations/predictive-optimization |
+| Statement Execution API | 表記なし（2026-12-20。v2 は Lakehouse//RT 向け） | 05 | https://docs.databricks.com/aws/en/dev-tools/sql-execution-tutorial |
+| liquid clustering | GA（ページに「generally available」と記載。2026-12-20） | 02（`rt_unit_inspection`）・05 | https://docs.databricks.com/aws/en/tables/clustering |
+| 自動の liquid clustering（`CLUSTER BY AUTO`） | 表記なし（2026-12-20） | 05（紹介） | https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering |
+| 予測的最適化（predictive optimization） | 表記なし（2026-12-20） | 05（紹介） | https://docs.databricks.com/aws/en/optimizations/predictive-optimization |
 | `OPTIMIZE ... EXTENDED`（キーを選ぶ） | Beta | （使わない） | https://docs.databricks.com/aws/en/tables/operations/optimize-extended |
-| メトリクスビュー（YAML の定義、`MEASURE()` での照会） | GA（2026-12-18 に確認。ページの冒頭に Preview・Beta の表記なし） | 02・05・06・07 | https://docs.databricks.com/aws/en/uc-semantics/metric-views/ |
+| メトリクスビュー（YAML の定義、`MEASURE()` での照会） | 表記なし（2026-12-20。2026-12-18 にも確認） | 02・05・06・07 | https://docs.databricks.com/aws/en/uc-semantics/metric-views/ |
 | メトリクスビューの照会のときの結合 | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/user-joins |
 | メトリクスビューどうしの関係（relationships） | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/relationships |
 | Genie App Builder | **Beta** | 06 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
-| AI/BI ダッシュボード | GA | 06（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
-| Genie Agents | GA | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/ |
-| Genie Agents の API（Agent mode・Chat mode） | GA | 07 | https://docs.databricks.com/aws/en/genie-agents/conversation-api |
-| Genie Agent のボリュームのファイルの分析 | GA。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/volumes |
-| Lakehouse Federation（PostgreSQL） | GA | 付録 A1 | https://docs.databricks.com/aws/en/query-federation/postgresql |
-| Lakeflow Connect：SQL Server | GA | 01・付録 A1 | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-overview |
-| Zerobus Ingest | GA | 付録 A2 | https://docs.databricks.com/aws/en/ingestion/zerobus-overview |
-| Python Data Source | GA | 付録 A3 | https://docs.databricks.com/aws/en/pyspark/datasources |
-| Lakeflow Spark Declarative Pipelines（Python の API、一時的なビュー、期待値を含む） | GA | 付録 A4 | https://docs.databricks.com/aws/en/ldp/ |
-| Declarative Automation Bundles | GA | 04（紹介） | https://docs.databricks.com/aws/en/dev-tools/bundles/ |
+| AI/BI ダッシュボード | 表記なし（2026-12-20） | 06（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
+| Genie Agents | 表記なし（2026-12-20） | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/ |
+| Genie Agents の API（Agent mode・Chat mode） | 表記なし（2026-12-20） | 07 | https://docs.databricks.com/aws/en/genie-agents/conversation-api |
+| Genie Agent のボリュームのファイルの分析 | 表記なし（2026-12-20）。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/volumes |
+| Lakehouse Federation（PostgreSQL） | 表記なし（2026-12-20） | 付録 A1 | https://docs.databricks.com/aws/en/query-federation/postgresql |
+| Lakeflow Connect：SQL Server | 表記なし（2026-12-20） | 01・付録 A1 | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-overview |
+| Zerobus Ingest | 表記なし（2026-12-20） | 付録 A2 | https://docs.databricks.com/aws/en/ingestion/zerobus-overview |
+| Python Data Source | 表記なし（2026-12-20） | 付録 A3（01章からは外した） | https://docs.databricks.com/aws/en/pyspark/datasources |
+| Lakeflow Spark Declarative Pipelines（Python の API、一時的なビュー、期待値を含む） | 表記なし（2026-12-20） | 付録 A4 | https://docs.databricks.com/aws/en/ldp/ |
+| Declarative Automation Bundles | 表記なし（2026-12-20） | 04（紹介） | https://docs.databricks.com/aws/en/dev-tools/bundles/ |
+
+## 01章の図に載せた取り込みの機能
+
+01章の図（`docs/diagrams/01_sources.html`・`01_methods.html`）に載せたもの。上の表にあるものは除く。2026-12-20 に確かめた。図には Public Preview・Beta だけしるしを付ける。
+
+| 機能 | 状態 | 図の区分 | 根拠 |
+|---|---|---|---|
+| データの取り込みの概要（種類の分け方：DB・SaaS・ファイル・ストリーミング・クエリーベース・直接の書き込み、取り込みの代わりの Federation と OpenSharing） | — | 01 | https://docs.databricks.com/aws/en/ingestion/overview |
+| Lakeflow Connect：MySQL | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/mysql-source-setup |
+| Lakeflow Connect：PostgreSQL | **Public Preview**（アカウントのチームに申し込む） | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/postgresql-source-setup |
+| Lakeflow Connect：Oracle（integrated CDC） | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/oracle-integrated-overview |
+| Lakeflow Connect：クエリーベースのコネクター | 表記なし（物理削除の追跡は Beta） | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/query-based-overview |
+| Lakeflow Connect：Salesforce | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/salesforce |
+| Lakeflow Connect：ServiceNow | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/servicenow-overview |
+| Lakeflow Connect：Workday Reports | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/workday-reports |
+| Lakeflow Connect：SharePoint（マネージド） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sharepoint |
+| Lakeflow Connect：Google Drive（マネージド） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/google-drive |
+| Lakeflow Connect：OneDrive（マネージド） | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/onedrive |
+| SFTP から取り込む（標準のコネクター） | 表記なし | B | https://docs.databricks.com/aws/en/ingestion/sftp |
+| SharePoint・Google Drive から Auto Loader・`read_files` で読む（標準のコネクター） | 表記なし | C | https://docs.databricks.com/aws/en/ingestion/sharepoint 、https://docs.databricks.com/aws/en/ingestion/google-drive |
+| Lakeflow Connect：Kafka | **Beta**（ワークスペースの **プレビュー** で **Lakeflow Connect for Kafka** を有効にする） | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/kafka |
+| Lakeflow Connect：RabbitMQ | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/rabbitmq |
+| カスタムコネクター | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/custom-connectors |
+| コミュニティのコネクター | **Beta** | B | https://docs.databricks.com/aws/en/ingestion/community-connectors |
+| Structured Streaming：Kafka | 表記なし | C | https://docs.databricks.com/aws/en/connect/streaming/kafka/ |
+| Structured Streaming：Kinesis | 表記なし | C | https://docs.databricks.com/aws/en/connect/streaming/kinesis |
+| Zerobus Ingest：MQTT | GA（ページに「generally available」と記載。ワークスペースによっては **プレビュー** で有効にする） | D | https://docs.databricks.com/aws/en/ingestion/zerobus-mqtt |
+| Zerobus Ingest：Kafka 互換の API | 表記なし | D | https://docs.databricks.com/aws/en/ingestion/zerobus-kafka |
+| ファイルのアップロード | 表記なし | D | https://docs.databricks.com/aws/en/ingestion/create-or-modify-table |
+| ボリューム（外部ボリューム） | 表記なし | A | https://docs.databricks.com/aws/en/volumes/ |
+| Lakehouse Federation：SQL Server・MySQL・Oracle・Teradata | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/sql-server 、https://docs.databricks.com/aws/en/query-federation/mysql 、https://docs.databricks.com/aws/en/query-federation/oracle 、https://docs.databricks.com/aws/en/query-federation/teradata |
+| Lakehouse Federation：Snowflake・Amazon Redshift・BigQuery | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/snowflake 、https://docs.databricks.com/aws/en/query-federation/redshift 、https://docs.databricks.com/aws/en/query-federation/bigquery |
+| Lakehouse Federation：Salesforce Data 360 | 表記なし | A | https://docs.databricks.com/aws/en/query-federation/salesforce-data-cloud |
+| OpenSharing（旧 Delta Sharing） | 表記なし（メールでの共有などは Beta） | A | https://docs.databricks.com/aws/en/opensharing/ |

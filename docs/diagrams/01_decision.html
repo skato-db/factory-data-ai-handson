@@ -3,7 +3,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="height" content="720">
+<meta name="height" content="690">
 <link rel="stylesheet" href="style.css">
 <style>
   .flow { display: grid; grid-template-columns: 560px 110px 1fr; row-gap: 0; }
@@ -30,9 +30,9 @@
 
     <div class="down">いいえ（履歴をためたい・重い集計をしたい）</div><div class="spacer"></div>
 
-    <div class="box q"><div>② 元が DB で、変わった行だけ取り込みたい？</div></div>
+    <div class="box q"><div>② 元が DB・SaaS・文書の置き場で、コネクターがある？<small>種類ごとのコネクターは、前の図の B の列</small></div></div>
     <div class="arrow yes"><span class="label">はい</span></div>
-    <div class="box b"><h2>B. Lakeflow Connect（CDC）</h2><p>差分の取り込みと、列の変化への対応を任せられる</p></div>
+    <div class="box b"><h2>B. Lakeflow Connect</h2><p>変わった行だけの取り込み（CDC）と、列の変化への対応を任せられる</p></div>
 
     <div class="down">いいえ</div><div class="spacer"></div>
 
@@ -42,7 +42,7 @@
 
     <div class="down">いいえ</div><div class="spacer"></div>
 
-    <div class="box c" style="grid-column: 1 / 4"><h2>C. COPY INTO・Auto Loader／Python Data Source</h2><p>毎日届くファイルは COPY INTO か Auto Loader、検査装置の独自の API は Python Data Source で、コードを書いて取り込む</p></div>
+    <div class="box c" style="grid-column: 1 / 4"><h2>C. COPY INTO・Auto Loader／Structured Streaming</h2><p>毎日届くファイルは COPY INTO か Auto Loader、Kafka・Kinesis のストリームは Structured Streaming で、コードを書いて取り込む</p></div>
   </div>
 </div>
 </body>

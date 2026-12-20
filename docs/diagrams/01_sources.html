@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- 01章の図「データソースの種類 × Databricks の機能」。dev/render_diagrams.sh で notebooks/images/01_sources.png にする。
+     状態（GA・Public Preview・Beta）は docs/feature-status.md（2026-12-20 に確認）と同じにする -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="height" content="1085">
+<link rel="stylesheet" href="style.css">
+<style>
+  table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
+  th, td { border-bottom: 1px solid #D5DCE2; padding: 8px 10px; vertical-align: top; font-size: 15px; line-height: 1.5; text-align: left; }
+  thead th { font-size: 17px; background: #EEF1F4; border-bottom: 2px solid #8795A1; }
+  thead th small { display: block; font-size: 13px; font-weight: 400; color: #5A6B7B; }
+  thead th.qa { border-top: 5px solid #2F6FB3; } thead th.qb { border-top: 5px solid #2E8B57; }
+  thead th.qc { border-top: 5px solid #D98E04; } thead th.qd { border-top: 5px solid #C0392B; }
+  td.src { background: var(--kb); border-left: 8px solid var(--k); }
+  td.src b { font-size: 17px; display: block; }
+  td.src small { color: #3C4A57; font-size: 13.5px; display: block; }
+  td.none { color: #A9B4BE; }
+  td div + div { margin-top: 4px; }
+  .ex { color: #5A6B7B; font-size: 13.5px; }
+  .ch { font-size: 12px; }
+  .foot { font-size: 14px; color: #5A6B7B; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>データソースの種類ごとに、使える Databricks の機能（列は2つの軸の4区分）</h1>
+  <table>
+    <colgroup><col style="width:265px"><col><col style="width:330px"><col style="width:250px"><col style="width:215px"></colgroup>
+    <thead><tr>
+      <th>データソースの種類<small>工場での例</small></th>
+      <th class="qa">A. コピーしない<small>Databricks から、その場で読む</small></th>
+      <th class="qb">B. 取り込む：マネージド<small>Lakeflow Connect のコネクター</small></th>
+      <th class="qc">C. 取り込む：コード<small>SQL・Python で取りに行く</small></th>
+      <th class="qd">D. 発生元から送る<small>送る側が書き込む</small></th>
+    </tr></thead>
+    <tr>
+      <td class="src k-db"><b>業務 DB</b><small>MES・ERP・検査システムの DB（SQL Server・Oracle・PostgreSQL・MySQL）</small></td>
+      <td><div><b>Lakehouse Federation</b><span class="ch">付録 A1</span></div><div class="ex">マスタや台帳を毎回最新で読む</div></td>
+      <td><div><b>DB のコネクター（CDC）</b>：SQL Server・MySQL、PostgreSQL<span class="s s-pp">Public Preview</span>、Oracle<span class="s s-beta">Beta</span><span class="ch">付録 A1</span></div><div><b>クエリーベースのコネクター</b><span class="ex">：CDC が使えない DB</span></div></td>
+      <td class="none">—</td>
+      <td class="none">—</td>
+    </tr>
+    <tr>
+      <td class="src k-dwh"><b>DWH</b><small>Snowflake・Amazon Redshift・BigQuery・Teradata</small></td>
+      <td><div><b>Lakehouse Federation</b></div><div class="ex">集計済みの表をコピーせずに結合する</div></td>
+      <td><div><b>クエリーベースのコネクター</b></div><div class="ex">Federation の外部カタログから取り込む</div></td>
+      <td class="none">—</td>
+      <td class="none">—</td>
+    </tr>
+    <tr>
+      <td class="src k-file"><b>クラウドのストレージ・ファイル</b><small>S3 に毎日届く CSV・Parquet・PDF、SFTP サーバー</small></td>
+      <td><div><b>外部ボリューム・<code>read_files</code></b><span class="ch">00・03章</span></div><div class="ex">S3 のファイルを権限をかけてその場で読む</div></td>
+      <td><div><b>SFTP のコネクター</b></div></td>
+      <td><div><b>COPY INTO</b><span class="ch">02・04章</span></div><div><b>Auto Loader</b><span class="ch">付録 A4</span></div><div class="ex">新しいファイルだけを取り込む</div></td>
+      <td><div><b>ファイルのアップロード</b></div><div class="ex">手元の Excel・CSV を画面から置く</div></td>
+    </tr>
+    <tr>
+      <td class="src k-doc"><b>社内の文書の置き場</b><small>SharePoint・Google Drive・OneDrive の規格書・報告書</small></td>
+      <td class="none">—</td>
+      <td><div><b>ファイルのコネクター</b>：SharePoint・Google Drive、OneDrive<span class="s s-beta">Beta</span></div></td>
+      <td><div><b>Auto Loader・<code>read_files</code></b> で直接読む（SharePoint・Google Drive）</div></td>
+      <td class="none">—</td>
+    </tr>
+    <tr>
+      <td class="src k-saas"><b>SaaS</b><small>Salesforce・ServiceNow・Workday など（保守の依頼、クレーム、人員）</small></td>
+      <td><div><b>Lakehouse Federation</b>：Salesforce Data 360</div></td>
+      <td><div><b>SaaS のコネクター</b>：Salesforce・ServiceNow・Workday ほか多数</div></td>
+      <td class="none">—</td>
+      <td class="none">—</td>
+    </tr>
+    <tr>
+      <td class="src k-iot"><b>設備・IoT・検査機の PC</b><small>検査の結果、センサーの値を1件ずつ</small></td>
+      <td class="none">—</td>
+      <td class="none">—</td>
+      <td class="none">—</td>
+      <td><div><b>Zerobus Ingest</b><span class="ch">付録 A2</span></div><div class="ex">SDK・REST・MQTT・OpenTelemetry で表に直接書く</div></td>
+    </tr>
+    <tr>
+      <td class="src k-stream"><b>メッセージキュー・ストリーム</b><small>Apache Kafka・Amazon Kinesis・RabbitMQ</small></td>
+      <td class="none">—</td>
+      <td><div><b>ストリーミングのコネクター</b>：Kafka・RabbitMQ<span class="s s-beta">Beta</span></div></td>
+      <td><div><b>Structured Streaming</b>（Kafka・Kinesis）</div></td>
+      <td><div><b>Zerobus Ingest</b> の Kafka 互換 API</div></td>
+    </tr>
+    <tr>
+      <td class="src k-share"><b>ほかの組織のデータ</b><small>仕入先・グループ会社・ほかの Databricks</small></td>
+      <td><div><b>OpenSharing</b>（旧 Delta Sharing）</div><div class="ex">コピーを渡さずに表を共有する</div></td>
+      <td class="none">—</td>
+      <td class="none">—</td>
+      <td class="none">—</td>
+    </tr>
+    <tr>
+      <td class="src k-other"><b>そのほか</b><small>コネクターのない社内の API など</small></td>
+      <td class="none">—</td>
+      <td><div><b>カスタムコネクター</b><span class="s s-beta">Beta</span>、<b>コミュニティのコネクター</b><span class="s s-beta">Beta</span></div></td>
+      <td><div>ノートブック・ジョブのコードで API を呼び、表に書く</div></td>
+      <td class="none">—</td>
+    </tr>
+  </table>
+  <div class="foot"><span class="s s-pp">Public Preview</span><span class="s s-beta">Beta</span> は公式ドキュメント（docs.databricks.com/aws）のページにある表記（2026-12-20 に確認）。しるしのないものは、ページに Preview・Beta の表記がない。根拠の URL はリポジトリの docs/feature-status.md。</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- 00章の図「題材：何の工場の、どんな検査か」。dev/render_diagrams.sh で notebooks/images/00_subject.png にする。中身の正は docs/data-design.md -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="height" content="565">
+<link rel="stylesheet" href="style.css">
+<style>
+  .lbl { font-size: 15px; font-weight: 700; color: #5A6B7B; margin: 0 0 8px; letter-spacing: .04em; }
+  .row { display: flex; gap: 14px; align-items: stretch; }
+  .model { flex: 1; border: 2px solid #8795A1; border-radius: 12px; padding: 10px 14px; background: #F4F6F8; }
+  .model b { font-size: 22px; display: block; }
+  .model span { font-size: 15px; color: #3C4A57; }
+  .note { font-size: 15px; color: #3C4A57; margin-top: 6px; }
+  .flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1.35fr 34px 1fr; align-items: stretch; margin-top: 4px; }
+  .proc { border: 2px solid; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .proc h2 { font-size: 20px; margin: 0; }
+  .proc h2 code { font-size: 16px; font-weight: 400; color: #3C4A57; }
+  .proc .t { font-size: 14px; color: #5A6B7B; }
+  .proc .items { font-size: 15px; line-height: 1.5; }
+  .st { display: flex; gap: 6px; flex-wrap: wrap; }
+  .st div { border: 1.5px solid #5A6B7B; border-radius: 8px; padding: 3px 7px; font-size: 14px; background: #fff; line-height: 1.35; }
+  .st div b { font-size: 15px; }
+  .st div small { display: block; color: #5A6B7B; font-size: 12.5px; font-family: monospace; }
+  .go { display: flex; align-items: center; justify-content: center; color: #5A6B7B; font-size: 22px; font-weight: 700; }
+  .p-sub { background: #EEF5FB; border-color: #5B8DB8; }
+  .p-asm { background: #EEF7F1; border-color: #4E9A6B; }
+  .p-eol { background: #FFF6E6; border-color: #D98E04; }
+  .p-out { background: #F7EEF7; border-color: #9A5B9A; }
+  .plants { display: flex; gap: 14px; margin-top: 4px; }
+  .plant { flex: 1; border: 2px dashed #8795A1; border-radius: 12px; padding: 8px 12px; }
+  .plant > b { font-size: 17px; }
+  .lines { display: flex; gap: 10px; margin-top: 6px; }
+  .line { flex: 1; border: 2px solid #1B2A3A; border-radius: 10px; padding: 6px 10px; font-size: 15px; background: #fff; }
+  .line b { font-size: 18px; }
+  .daily { flex: 1.25; border: 2px solid #5A6B7B; border-radius: 12px; padding: 8px 14px; font-size: 15px; line-height: 1.55; background: #fff; }
+  .daily b { font-size: 17px; }
+  hr { border: 0; border-top: 1px solid #D5DCE2; margin: 16px 0 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>題材：架空の駆動ユニット「DU シリーズ」の工場と、4つの検査</h1>
+
+  <div class="lbl">製品（機種）　品目は 32（機種 4 × 仕向け 4〔国内・北米・欧州・アジア〕× 2型）。品目マスタで機種・仕向けを引く</div>
+  <div class="row">
+    <div class="model"><b>DU-100</b><span>標準</span></div>
+    <div class="model"><b>DU-110</b><span>標準</span></div>
+    <div class="model"><b>DU-120S</b><span>小型</span></div>
+    <div class="model"><b>DU-130H</b><span>高出力</span></div>
+  </div>
+
+  <hr>
+  <div class="lbl">1台が流れる順（検査の種類 <code>inspection_type</code> ／ 検査工程 <code>inspection_process_code</code> ／ テスタ <code>tester_id</code>）</div>
+  <div class="flow">
+    <div class="proc p-sub">
+      <h2>サブユニット検査 <code>sub</code></h2>
+      <div class="t">サブ組立のあと（組立の30分前）</div>
+      <div class="st"><div><b>B1</b><small>B1-L01-T1・T2</small></div></div>
+      <div class="items">油圧・リーク量・ソレノイド電流</div>
+    </div>
+    <div class="go">▶</div>
+    <div class="proc p-asm">
+      <h2>組立検査 <code>asm</code></h2>
+      <div class="t">組立（0分）</div>
+      <div class="st"><div><b>A1</b><small>A1-L01-T1・T2</small></div><div><b>A2</b><small>A2-L01-T1・T2</small></div></div>
+      <div class="items">締付トルク・圧入荷重・隙間</div>
+    </div>
+    <div class="go">▶</div>
+    <div class="proc p-eol">
+      <h2>完成検査 <code>eol</code></h2>
+      <div class="t">組立の40分後</div>
+      <div class="st"><div><b>E1</b><small>E1-L01-T1・T2</small></div><div><b>E2</b><small>E2-L01-T1・T2</small></div><div><b>E3</b><small>E3-L01-T1・T2</small></div></div>
+      <div class="items">出力軸トルク・振動レベル・絶縁抵抗</div>
+    </div>
+    <div class="go">▶</div>
+    <div class="proc p-out">
+      <h2>出荷検査 <code>out</code></h2>
+      <div class="t">組立の120分後 → 出荷</div>
+      <div class="st"><div><b>F1</b><small>F1-L01-T1・T2</small></div></div>
+      <div class="items">外観・重量・ラベル照合</div>
+    </div>
+  </div>
+  <div class="note">1つの検査工程にテスタが2台あり、1台の製品はどちらか一方で検査されます（テスタの ID は「検査工程-ライン-T番号」）。初回で NG の項目は30分後に同じテスタで再検査します（最大2回）。</div>
+
+  <hr>
+  <div class="lbl">工場とライン（規模 s の場合。規模を大きくするとラインが増える）</div>
+  <div class="row">
+    <div class="plants" style="flex:2; margin:0">
+      <div class="plant"><b>工場 P01</b>
+        <div class="lines"><div class="line"><b>L01</b><br>上の4検査</div><div class="line"><b>L02</b><br>上の4検査</div></div>
+      </div>
+      <div class="plant"><b>工場 P02</b>
+        <div class="lines"><div class="line"><b>L03</b><br>上の4検査</div><div class="line"><b>L04</b><br>上の4検査</div></div>
+      </div>
+    </div>
+    <div class="daily"><b>検査システムが毎日ファイルを出す</b><br>
+      1ライン1日 約300台 × 4検査。2直（6:30〜15:15、15:30〜0:15）。<br>
+      ヘッダー・明細・検査項目マスタ・品目マスタの4つのファイルが S3 に届く。
+    </div>
+  </div>
+</div>
+</body>
+</html>

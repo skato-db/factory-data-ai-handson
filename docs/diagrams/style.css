@@ -1,5 +1,8 @@
-/* 01章の図の共通の見た目。dev/render_diagrams.sh で PNG にする */
-body { margin: 0; background: #fff; font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1B2A3A; }
+/* 00・01章の図の共通の見た目。dev/render_diagrams.sh で PNG にする */
+/* 書体は BIZ UDPゴシック（SIL Open Font License）。dev/render_diagrams.sh が build/fonts に取ってくる（リポジトリには入れない） */
+@font-face { font-family: "BIZ UDPGothic"; font-weight: 400; src: url("../../build/fonts/bizudpgothic/BIZUDPGothic-Regular.ttf"); }
+@font-face { font-family: "BIZ UDPGothic"; font-weight: 700; src: url("../../build/fonts/bizudpgothic/BIZUDPGothic-Bold.ttf"); }
+body { margin: 0; background: #fff; font-family: "BIZ UDPGothic", sans-serif; color: #1B2A3A; }
 .wrap { width: 1400px; padding: 32px 36px 36px; box-sizing: border-box; }
 h1 { font-size: 28px; margin: 0 0 22px; }
 .box { border: 2px solid; border-radius: 12px; padding: 14px 18px; box-sizing: border-box; }
@@ -14,3 +17,19 @@ h1 { font-size: 28px; margin: 0 0 22px; }
 .src { background: #F4F6F8; border-color: #8795A1; }
 .q { background: #fff; border-color: #5A6B7B; }
 .arrow { color: #5A6B7B; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+/* 01章：データソースの種類の色（01_sources と 01_methods で同じ色にする） */
+.k-db { --k: #2F6FB3; --kb: #E8F1FB; }
+.k-dwh { --k: #5B4FB3; --kb: #EFEDFA; }
+.k-file { --k: #2E8B57; --kb: #E9F6EE; }
+.k-doc { --k: #6E8B1E; --kb: #F2F6E4; }
+.k-saas { --k: #D98E04; --kb: #FFF4E0; }
+.k-iot { --k: #C0392B; --kb: #FCE9E8; }
+.k-stream { --k: #B0457F; --kb: #F9EAF2; }
+.k-share { --k: #1C8C8C; --kb: #E4F4F4; }
+.k-other { --k: #6B7A88; --kb: #F0F2F4; }
+.dot { display: inline-block; width: 13px; height: 13px; border-radius: 7px; background: var(--k); vertical-align: -1px; margin-right: 3px; }
+/* 状態のしるし */
+.s { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 6px; margin-left: 4px; vertical-align: 1px; white-space: nowrap; line-height: 1.6; }
+.s-ga { color: #3C4A57; border: 1.5px solid #8795A1; background: #fff; }
+.s-pp { color: #8A5A00; border: 1.5px solid #D98E04; background: #FFF4E0; }
+.s-beta { color: #A3261B; border: 1.5px solid #C0392B; background: #FCE9E8; }
