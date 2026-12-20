@@ -12,7 +12,7 @@
 | `COPY INTO` | GA | 02・04 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/ |
 | `MERGE INTO` | GA | 02・04 | https://docs.databricks.com/aws/en/sql/language-manual/delta-merge-into |
 | `AUTO CDC`（Python の `create_auto_cdc_flow`） | GA | 付録 A4 | https://docs.databricks.com/aws/en/ldp/cdc |
-| `ai_parse_document` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
+| `ai_parse_document` | GA | 03・付録 A5 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
 | `ai_query` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query |
 | `ai_extract` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_extract |
 | Lakeflow Jobs のスケジュール | GA | 04 | https://docs.databricks.com/aws/en/jobs/scheduled |
@@ -33,9 +33,9 @@
 | メトリクスビューどうしの関係（relationships） | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/relationships |
 | Genie App Builder | **Beta** | 06 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
 | AI/BI ダッシュボード | GA | 06（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
-| Genie Agents | GA | 07 | https://docs.databricks.com/aws/en/genie-agents/ |
+| Genie Agents | GA | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/ |
 | Genie Agents の API（Agent mode・Chat mode） | GA | 07 | https://docs.databricks.com/aws/en/genie-agents/conversation-api |
-| Genie Agent のボリュームのファイルの分析 | GA。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07 | https://docs.databricks.com/aws/en/genie-agents/volumes |
+| Genie Agent のボリュームのファイルの分析 | GA。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/volumes |
 | Lakehouse Federation（PostgreSQL） | GA | 付録 A1 | https://docs.databricks.com/aws/en/query-federation/postgresql |
 | Lakeflow Connect：SQL Server | GA | 01・付録 A1 | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-overview |
 | Zerobus Ingest | GA | 付録 A2 | https://docs.databricks.com/aws/en/ingestion/zerobus-overview |

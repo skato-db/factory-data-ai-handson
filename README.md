@@ -26,7 +26,7 @@
 | 08 | `08_rag_next` | RAG エージェント（別の教材への案内） | 5分 |
 | 99 | `99_cleanup` | 自分で作ったものを片付ける | 3分 |
 
-付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章と同じ表を Lakeflow Spark Declarative Pipelines（Python）で作る。
+付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章と同じ表を Lakeflow Spark Declarative Pipelines（Python）で作る。`A5` 工作図・QC工程表・工程 FMEA を置いて、検査データとまたいで探す。
 
 各機能の状態は [docs/feature-status.md](docs/feature-status.md) にあります。
 

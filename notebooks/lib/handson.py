@@ -391,13 +391,16 @@ INSTRUCTION = """あなたは、架空の駆動ユニット DU シリーズ（�
 - mv_inspection_item（メトリクスビュー、明細の粒度）：検査数 inspections、初回 NG の件数 first_ng_count、NG 率 ng_rate（0〜1）、平均 mean_value、標準偏差 stddev_value、Cpk cpk。Cpk は検査項目（item_code、ライン）ごとにまとめたときだけ使う。
 - gold_inspection_item：1行＝製造番号×検査項目×検査日時。unit_serial、inspection_type（sub サブユニット検査、asm 組立検査、eol 完成検査、out 出荷検査）、inspection_process_code、tester_id（例 E2-L02-T1）、line_code、product_code・model・destination（品目マスタから）、bearing_lot、item_code・item_name・unit、tested_at、first_value・first_judge（初回の値と判定。1＝NG）、retest_value・retest_judge（最後の再検査）、retest_count、total_judge、lower_limit・upper_limit。値の分布や1台の履歴を見るときに使う。
 - product_master：品目マスタ（product_code、product_name、model、destination、project、category）。
-- inspection_docs：文書（検査規格書・検査機の校正記録・不具合報告書）の本文と日本語の要約。
+- inspection_docs：文書（検査規格書・検査機の校正記録・不具合報告書・4M 変更連絡書・工作図・QC工程表・工程 FMEA）の本文と日本語の要約。doc_type はフォルダ名（spec、calibration、defect、change、drawing、qc-plan、fmea）。
 
-ボリューム docs：検査規格書（規格値の上下限。版ごと）、検査機の校正記録・校正証明書・校正作業記録票（テスタごとの校正の日と結果）、不具合報告書、4M 変更連絡書（部品のロットの切り替えなど）。
+ボリューム docs：検査規格書（規格値の上下限。版ごと）、検査機の校正記録・校正証明書・校正作業記録票（テスタごとの校正の日と結果）、不具合報告書、4M 変更連絡書（部品のロットの切り替えなど）、工作図（組立図・部品図。表題欄に図面番号と改訂の記号）、QC工程表（工程番号 OP00〜OP70 ごとの管理項目・規格・測定器）、工程 FMEA（故障モード、S・O・D と AP、処置と期日）。
+
+文書の番号のつながり：図面番号（DW-DU-1000 など）→ QC工程表の工程番号（OP20 など）→ 工程 FMEA の行 → 検査規格書（QS-101〜104）→ 検査データ（inspection_type、inspection_process_code）→ 不具合報告書（DR-2026-111 など）。設計変更は ECN の番号で追う。
 
 答え方：
 - 「なぜ」を聞かれたら、まずテーブルで事実（日時、ライン、テスタ、機種、ロット、数値）を確かめ、次に文書で理由を探し、文書の名前を添えて答える。
 - NG 率・直行率は % で示す。テスタやロットで差があるかは、同じ検査の種類・同じ項目どうしで比べる。
+- 同じ値（規格の上下限など）が文書ごとに違うときは、文書ごとの値と版（改訂の記号、rev）と日付を並べ、どれが最新かを示す。最新の版を正とし、古い版を引いたままの文書やマスタを挙げる。
 - 数値を推測しない。データにないことは「データにない」と言う。"""
 
 TABLE_DESCRIPTIONS = {
@@ -454,7 +457,8 @@ def build_definition(catalog: str, schema: str, docs_volume: str) -> dict:
                 {
                     "path": docs_volume.rstrip("/") + "/",
                     "description": "架空の DU シリーズの工場の文書（PDF）。検査規格書・検査機の校正記録・校正証明書・"
-                    "不具合報告書・4M 変更連絡書。NG が増えた理由、テスタの校正、ロットの切り替え、規格値を調べるときに引用する。",
+                    "不具合報告書・4M 変更連絡書・工作図・QC工程表・工程 FMEA。NG が増えた理由、テスタの校正、ロットの切り替え、"
+                    "規格値、図面の改訂、工程の管理項目、故障モードを調べるときに引用する。",
                 }
             ],
         },

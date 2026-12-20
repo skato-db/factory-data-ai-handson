@@ -30,6 +30,7 @@
 | 付録 A2 | 付録 A2 | 走行テレメトリ → 検査機の PC からの直接送信 | Zerobus Ingest（GA） |
 | 付録 A3 | 付録 A3 | 架空の台上試験機 → 架空の検査装置の API | Python Data Source（GA） |
 | 付録 A4 | 付録 A4 `A4_sdp_pipeline` | 02章と同じ表を、Lakeflow Spark Declarative Pipelines の Python（Auto Loader、AUTO CDC、マテリアライズドビュー、期待値）で作る。スキーマは本編と分ける（`<スキーマ>_sdp`）。本編との違い（増分と順序をパイプラインが受け持つ、表のつながりの図、期待値）を短く書く | Lakeflow Spark Declarative Pipelines（GA） |
+| 付録 A5 | 付録 A5 `A5_engineering_docs` | 工作図（組立図・部品図）、QC工程表、工程 FMEA の PDF を文書の表に入れる。図面の表題欄・寸法・注記を `ai_parse_document` で読めるかを確かめる。隙間の上限を文書ごとに比べ（図面 改D と規格書は 0.340、QC工程表とマスタは 0.350）、FMEA の AP が H の行と検査データを結ぶ。07章の Genie Agent で、図面・工程・故障モード・検査データ・不具合報告をまたいで答える | `ai_parse_document`（GA）、`ai_query`（GA）、Genie Agents（GA） |
 
 心拍などの走行データ固有のもの、MDF4 の生成（`mdf4.py`）と読み込み（impulse）は持ってこない。
 
