@@ -8,7 +8,7 @@
 <style>
   .map { display: grid; grid-template-columns: 470px 90px 1fr; row-gap: 12px; }
   .map .box { display: flex; flex-direction: column; justify-content: center; }
-  .map .src { font-size: 19px; font-weight: 700; background: var(--kb); border-left: 8px solid var(--k); }
+  .map .src { font-size: 19px; font-weight: 700; background: var(--kb); border-color: var(--k); }
   .map .src small { font-weight: 400; font-size: 15px; color: #5A6B7B; }
   .arrow::before { content: ""; flex: 1; height: 3px; background: #5A6B7B; }
   .arrow::after { content: "▶"; }
@@ -22,11 +22,11 @@
   <div class="map">
     <div class="box src k-file">検査結果のファイル<small>ヘッダー・明細・検査項目マスタ・品目マスタ。毎日 S3 に届く</small></div>
     <div class="arrow"></div>
-    <div class="box b"><h2>B. Lakeflow Connect（ファイル）：COPY INTO</h2><p>届いたファイルだけを取り込み、MERGE で Bronze → Silver → Gold に</p></div>
+    <div class="box b"><h2>B. Lakeflow Connect（ファイル）：read_files</h2><p>届いたファイルだけを、ストリーミングテーブルに取り込み、Bronze → Silver → Gold に</p></div>
 
     <div class="box src k-file">検査規格書・検査機の校正記録・不具合報告書<small>PDF</small></div>
     <div class="arrow"></div>
-    <div class="box b"><h2>B. Lakeflow Connect（ファイル）：read_files ＋ ai_parse_document</h2><p>PDF を読んでテキストにし、要約と規格値の抜き出しをする</p></div>
+    <div class="box b"><h2>B. Lakeflow Connect（ファイル）：read_files ＋ ai_parse_document</h2><p>PDF を読んでテキストにし、日本語で要約する</p></div>
 
     <div class="box src k-db">MES の DB<small>テスタの台帳・検査結果</small></div>
     <div class="arrow"></div>

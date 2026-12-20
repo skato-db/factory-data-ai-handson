@@ -7,8 +7,8 @@
 
 ## 狙い
 
-- 工程ごとに分かれた検査結果（ヘッダー・明細・マスタ）を、1つの書き方で増分に取り込み、元のシステムの出力の癖（重複ファイル、再検査の行、`NULL` の文字列、符号付きの数値など）を Silver で直せるようになる。
-- 全工程の検査を1つの Gold の表にまとめ、直行率・工程能力（Cpk）・NG のパレートを出し、検査機の校正のずれ、テスタの差、部品のロットの影響を、データと文書の両方からたどれるようになる。
+- 工程ごとに分かれた検査結果（ヘッダー・明細・マスタ）を、ストリーミングテーブルとマテリアライズドビューの SQL の1文ずつで、増分に取り込めるようになる。元のシステムの出力の癖（再検査の行、`NULL` の文字列、数値でない測定値）は、読み込みの設定と AUTO CDC で吸収する。
+- 全工程の検査を1つの Gold の表にまとめ、直行率と NG 率をメトリクスビューで定義し、検査機の校正のずれ、テスタの差、部品のロットの影響を、データと文書の両方からたどれるようになる。
 - 同じ表を、用途に合ったコンピュートで引けるようになる：集計と加工はサーバーレス、現場の端末やアプリからの選択的な照会は **Lakehouse//RT**、自然言語の問いは Genie Agent。
 
 ## 章
@@ -17,16 +17,16 @@
 |---|---|---|---|
 | 00 | `00_setup` | 設定を入れ、自分のスキーマ・ボリュームを作り、合成の検査データを作って置く | 15分 |
 | 01 | `01_ingestion_overview` | データを入れる方式を、データの置き場と3つの区分（その場で読む・取り込む・発生元から送る）で整理し、選び方を知る（読むだけ） | 15分 |
-| 02 | `02_ingest_medallion` | 検査結果のファイルを SQL（COPY INTO・MERGE INTO）で増分に取り込み、Bronze → Silver → Gold（製造番号×検査項目×検査日時の1表）にし、メトリクスビューで直行率・NG 率・Cpk を定義する | 35分 |
-| 03 | `03_docs_ai` | 検査規格書・検査機の校正記録・不具合報告書の PDF を `ai_parse_document` と `ai_query` で読み、規格値をマスタと突き合わせる | 15分 |
-| 04 | `04_jobs_schedule` | 02と03を Lakeflow Jobs でつなぎ、毎朝自動で流す | 15分 |
-| 05 | `05_lakehouse_rt` | **Lakehouse//RT**（Public Preview）で、製造番号やラインで絞った照会を1秒未満で返し、サーバーレスと速さを比べる | 25分 |
-| 06 | `06_app_builder` | Genie App Builder で品質の振り返りアプリ（Beta。使えない環境は AI/BI ダッシュボード） | 25分 |
-| 07 | `07_genie_agent` | Genie Agent に、検査データと文書をまとめて聞く。API で呼ぶ | 30分 |
+| 02 | `02_ingest_medallion` | 毎日届く検査のファイルを、ストリーミングテーブル（AUTO CDC）とマテリアライズドビューで Bronze → Silver → Gold の表にし、メトリクスビューで直行率を出す | 25分 |
+| 03 | `03_docs_ai` | 検査規格書・検査機の校正記録・不具合報告書の PDF を `ai_parse_document` でテキストにし、`ai_query` で日本語に要約する | 15分 |
+| 04 | `04_jobs_schedule` | 02と03のノートブックを Lakeflow Jobs でつなぎ、毎朝流す。次の日のファイルを置いて、NG が増え始めるのを見る | 15分 |
+| 05 | `05_lakehouse_rt` | **Lakehouse//RT**（Public Preview）で、製造番号で絞った照会を1秒未満で返し、サーバーレスと速さを比べる | 15分 |
+| 06 | `06_genie_agent` | Genie Agent に、検査データと文書をまとめて聞く。API で呼ぶ | 25分 |
+| 07 | `07_app_builder` | Genie App Builder で品質の振り返りアプリ（Beta。使えない環境は AI/BI ダッシュボード）。06章の Genie Agent に聞けるチャットを付ける | 25分 |
 | 08 | `08_rag_next` | RAG エージェント（別の教材への案内） | 5分 |
 | 99 | `99_cleanup` | 自分で作ったものを片付ける | 3分 |
 
-付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章と同じ表を Lakeflow Spark Declarative Pipelines（Python）で作る。`A5` 工作図・QC工程表・工程 FMEA を置いて、検査データとまたいで探す。
+付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章の表を1つの Lakeflow Spark Declarative Pipelines のパイプラインにまとめる（ほかの書き方として COPY INTO・MERGE も）、`A5` 検査規格書の規格値をマスタと突き合わせ、工作図・QC工程表・工程 FMEA を検査データとまたいで探す。
 
 各機能の状態は [docs/feature-status.md](docs/feature-status.md) にあります。
 

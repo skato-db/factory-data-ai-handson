@@ -1,15 +1,14 @@
 """ハンズオンのノートブックが共通で使う関数（ノートブックから import する普通の Python ファイル）。
 
-- 設定（カタログ、S3 のパスなど）の保存と読み込み
+- 設定（カタログ、S3 のパスなど）の保存と読み込み。00_setup の準備（設定の入力欄、スキーマ・ボリューム、合成データ）
 - 受講者ごとの名前の決まり、表の名前
 - LLM のエンドポイントの選び方
-- Genie Agent の定義と、作成・更新
-- 06章の AI/BI ダッシュボードの定義
+- Genie Agent を名前で探す
+- 07章の AI/BI ダッシュボードの定義（notebooks/lib/dashboard.lvdash.json を作る元。tests で中身が同じかを確かめる）
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -46,10 +45,7 @@ SOURCES = {
     "product_master": "product_master",  # 品目マスタ：品目（機種・仕向けなど）
 }
 
-#: 翌日以降に届く（04章で landing に置く）のは、ヘッダーと明細だけ
-DAILY_SOURCES = ("header", "item")
-
-#: 02章のパイプラインと、後の章で使う表・ビューの名前
+#: 02・03章で作り、後の章で使う表・ビューの名前
 TABLES = {
     "bronze_header": "bronze_inspection_header",
     "bronze_item": "bronze_inspection_item",
@@ -57,24 +53,12 @@ TABLES = {
     "silver_item": "silver_inspection_item",
     "item_master": "item_master",
     "product_master": "product_master",
-    "gold": "gold_inspection_item",  # 製造番号×検査項目×検査日時の1表
-    "rt_unit": "rt_unit_inspection",  # 05章：Lakehouse//RT で製造番号から引く表（unit_serial で clustering）
-    "mv_unit": "mv_inspection_unit",  # メトリクスビュー（台の粒度）：台数・直行率・最終の合格率
-    "mv_item": "mv_inspection_item",  # メトリクスビュー（明細の粒度）：検査数・初回 NG・NG 率・Cpk
+    "gold": "gold_inspection_item",  # 1台×1検査工程×1項目の1表（MV。unit_serial で clustering。05章の RT も読む）
+    "mv": "mv_inspection",  # メトリクスビュー：台数・直行率・検査数・NG 率・平均
+    "docs_text": "inspection_docs_text",  # 03章：文書の本文（1行＝1文書）
     "docs": "inspection_docs",  # 03章：文書の本文と要約（1行＝1文書）
-    "docs_limits": "inspection_docs_limits",  # 03章：検査規格書から抜き出した規格値
+    "docs_limits": "inspection_docs_limits",  # 付録 A5：検査規格書から抜き出した規格値
 }
-
-#: 02章の SQL（リポジトリの中の相対パス）。この順に流す。04章のジョブも、同じファイルを SQL のタスクにする
-SQL_STEPS = [
-    ("bronze", os.path.join("notebooks", "sql", "1_bronze.sql")),  # COPY INTO：新しいファイルだけを追記
-    ("silver", os.path.join("notebooks", "sql", "2_silver.sql")),  # MERGE：キーごとに最新の行。マスタ2本
-    ("gold", os.path.join("notebooks", "sql", "3_gold.sql")),  # CREATE OR REPLACE TABLE：Gold の1表
-    ("rt", os.path.join("notebooks", "sql", "4_rt.sql")),  # CREATE OR REPLACE TABLE：05章の RT 専用の表
-]
-
-#: 付録 A4 のパイプライン（Lakeflow Spark Declarative Pipelines の Python）のソース
-APPENDIX_PIPELINE = os.path.join("notebooks", "appendix", "sdp", "inspection_pipeline.py")
 
 #: 文書の PDF の置き場所（リポジトリの中の相対パス）。00_setup がボリュームにコピーする
 DOCS_DIR = os.path.join("docs", "pdf")
@@ -138,9 +122,13 @@ def pick_llm(endpoints: list[dict], preferred: str = "") -> str:
     """
     if preferred:
         return preferred
-    chat = [e["name"] for e in endpoints if e["task"] == "llm/v1/chat" and e["ready"] and e["foundation_model"]]
+    chat = [
+        e["name"] for e in endpoints if e["task"] == "llm/v1/chat" and e["ready"] and e["foundation_model"]
+    ]
     if not chat:
-        raise ValueError("使える LLM のエンドポイントがありません。00_setup の入力欄 llm_endpoint に名前を入れてください。")
+        raise ValueError(
+            "使える LLM のエンドポイントがありません。00_setup の入力欄 llm_endpoint に名前を入れてください。"
+        )
 
     def rank(name: str) -> tuple[int, list[int]]:
         hit = [i for i, k in enumerate(LLM_PREFERENCE) if k in name]
@@ -171,311 +159,168 @@ def copy_tree(src: str, dst: str) -> int:
     return n
 
 
-def future_days(future: str) -> list[str]:
-    """future（翌日以降の控え）にある日（day=YYYY-MM-DD の YYYY-MM-DD）を、古い順に返す。"""
-    days = set()
-    for name in (SOURCES[k] for k in DAILY_SOURCES):
-        d = os.path.join(future, name)
-        if os.path.isdir(d):
-            days |= {x[4:] for x in os.listdir(d) if x.startswith("day=")}
-    return sorted(days)
+# ---------------------------------------------------------------- 00_setup の準備（受講者は中身を読まなくてよい）
 
 
-def deliver_day(future: str, landing: str, day: str) -> int:
-    """future にある1日分（ヘッダーと明細）を landing に置く。すでにあれば置き直さない。置いた数を返す。"""
-    n = 0
-    for name in (SOURCES[k] for k in DAILY_SOURCES):
-        src = os.path.join(future, name, f"day={day}")
-        if os.path.isdir(src):
-            n += copy_tree(src, os.path.join(landing, name, f"day={day}"))
-    return n
+def setup_config(spark, dbutils, w) -> dict:
+    """00_setup の入力欄（ウィジェット）を出し、値を確かめて保存する。空の値は、使えるものから自動で選ぶ。"""
+    from databricks.sdk.service.sql import StatementState
 
-
-def percentile(values: list[float], q: float) -> float:
-    """values の q 分位（0〜1）。線形補間。05章で p50・p90 を出すのに使う。"""
-    if not values:
-        return float("nan")
-    xs = sorted(values)
-    pos = (len(xs) - 1) * q
-    lo = int(pos)
-    hi = min(lo + 1, len(xs) - 1)
-    return xs[lo] + (xs[hi] - xs[lo]) * (pos - lo)
-
-
-# ---------------------------------------------------------------- 02章の SQL と、付録 A4 のパイプライン
-
-
-def sql_statements(text: str) -> list[str]:
-    """SQL のファイルの中身を、文ごとに分ける（行の終わりの ; で区切る。-- のコメントだけの行は除く）。"""
-    out, cur = [], []
-    for line in text.splitlines():
-        if not cur and (not line.strip() or line.strip().startswith("--")):
-            continue
-        cur.append(line)
-        if line.rstrip().endswith(";"):
-            out.append("\n".join(cur).rstrip().rstrip(";"))
-            cur = []
-    if any(x.strip() and not x.strip().startswith("--") for x in cur):
-        out.append("\n".join(cur))
-    return out
-
-
-def pipeline_spec(name: str, catalog: str, schema: str, source_file: str, landing: str, data_format: str) -> dict:
-    """付録 A4 のパイプラインの設定（Pipelines API の本文）。source_file はワークスペースの中のパス（/Workspace を外したもの）。"""
-    return {
-        "name": name,
-        "catalog": catalog,
-        "schema": schema,  # 表を作る既定のスキーマ（自分のスキーマ）
-        "serverless": True,
-        "continuous": False,  # 更新を始めたときだけ動く（常に動かしておかない）
-        "development": False,
-        "channel": "CURRENT",
-        "root_path": os.path.dirname(source_file),  # パイプラインの画面で、このフォルダのファイルが見える
-        "libraries": [{"file": {"path": source_file}}],
-        "configuration": {"landing": landing, "data_format": data_format},  # spark.conf.get("landing") などで読む
-    }
-
-
-def find_pipeline_id(api, name: str) -> str:
-    """名前が同じパイプラインの ID を返す（なければ空）。api は WorkspaceClient().api_client.do。"""
-    found = api("GET", "/api/2.0/pipelines", query={"filter": f"name LIKE '{name}'"}).get("statuses", [])
-    return found[0]["pipeline_id"] if found else ""
-
-
-def upsert_pipeline(api, spec: dict) -> str:
-    """パイプラインを作る（同じ名前があれば設定を上書きする）。ID を返す。"""
-    pipeline_id = find_pipeline_id(api, spec["name"])
-    if pipeline_id:
-        api("PUT", f"/api/2.0/pipelines/{pipeline_id}", body={**spec, "id": pipeline_id})
-        return pipeline_id
-    return api("POST", "/api/2.0/pipelines", body=spec)["pipeline_id"]
-
-
-def run_pipeline(api, pipeline_id: str, poll_s: int = 20, log=print) -> str:
-    """パイプラインの更新を1回始め、終わるまで待つ。終わったときの状態（COMPLETED など）を返す。"""
-    import time
-
-    update_id = api("POST", f"/api/2.0/pipelines/{pipeline_id}/updates", body={})["update_id"]
-    last = ""
-    while True:
-        state = api("GET", f"/api/2.0/pipelines/{pipeline_id}/updates/{update_id}")["update"]["state"]
-        if state != last:
-            log(time.strftime("%H:%M:%S"), state)
-            last = state
-        if state in ("COMPLETED", "FAILED", "CANCELED"):
-            return state
-        time.sleep(poll_s)
-
-
-# ---------------------------------------------------------------- メトリクスビュー（02章）
-
-#: どちらのメトリクスビューにもある、集計の切り口（フィールド）。(名前, 式, 表示名, 説明)
-_COMMON_FIELDS = [
-    ("day", "date(tested_at)", "検査日", "初回の検査の日（tested_at の日付）"),
-    ("plant_code", "plant_code", "工場", "工場（P01〜）"),
-    ("line_code", "line_code", "ライン", "ライン（L01〜）"),
-    ("inspection_type", "inspection_type", "検査の種類", "sub サブユニット検査、asm 組立検査、eol 完成検査、out 出荷検査"),
-    ("inspection_process_code", "inspection_process_code", "検査工程", "検査工程（E1 など）"),
-    ("tester_id", "tester_id", "テスタ", "検査したテスタ（例 E2-L02-T1）。再検査も同じテスタ"),
-    ("product_code", "product_code", "品目", "品目（品目マスタのキー）"),
-    ("model", "model", "機種", "機種（DU-100・DU-110・DU-120S・DU-130H）"),
-    ("destination", "destination", "仕向け", "仕向け（JP 国内、NA 北米、EU 欧州、AS アジア）"),
-    ("project", "project", "プロジェクト", "プロジェクト"),
-    ("category", "category", "カテゴリ", "カテゴリ（標準・小型・高出力）"),
-    ("bearing_lot", "bearing_lot", "ベアリングのロット", "組み付けたベアリングのロット"),
-]
-
-
-def _yaml_str(v: str) -> str:
-    return "'" + v.replace("'", "''") + "'"
-
-
-def _fields_yaml(fields) -> str:
-    out = []
-    for name, expr, label, comment in fields:
-        out += [
-            f"  - name: {name}",
-            f"    expr: {expr}",
-            f"    display_name: {_yaml_str(label)}",
-            f"    comment: {_yaml_str(comment)}",
+    me = spark.sql("SELECT current_user()").first()[0]
+    saved = load_config(me)  # 前に保存した値があれば、それを初期値にする
+    for key in DEFAULTS:
+        dbutils.widgets.text(key, saved.get(key, "") or DEFAULTS[key], key)
+    cfg = {key: dbutils.widgets.get(key).strip() for key in DEFAULTS}
+    for key in ("schema_prefix", "data_size", "data_format"):
+        cfg[key] = cfg[key] or DEFAULTS[key]
+    missing = [k for k in ("catalog", "s3_base") if not cfg[k]]
+    assert not missing, f"上の入力欄に {missing} を入れてから、もう一度このセルを実行してください。"
+    assert cfg["s3_base"].startswith("s3://"), "s3_base は s3:// で始まる S3 のパスにしてください。"
+    assert cfg["data_size"] in ("s", "m", "l", "tb"), "data_size は s・m・l・tb のどれかにしてください。"
+    assert cfg["data_format"] in ("csv", "parquet"), "data_format は csv か parquet にしてください。"
+    try:
+        spark.sql(f"USE CATALOG `{cfg['catalog']}`")
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(
+            f"カタログ {cfg['catalog']} がないか、使う権限（USE CATALOG）がありません。"
+            "カタログの名前を確かめるか、管理者に権限を付けてもらってください（docs/admin-setup.md）。"
+        ) from None
+    if not cfg["llm_endpoint"]:  # 空なら、このワークスペースにあるチャット用の基盤モデルから選ぶ
+        endpoints = [
+            {
+                "name": e.name,
+                "task": e.task,
+                "ready": bool(e.state and e.state.ready and e.state.ready.value == "READY"),
+                "foundation_model": any(
+                    se.foundation_model for se in ((e.config and e.config.served_entities) or [])
+                ),
+            }
+            for e in w.serving_endpoints.list()
         ]
-    return "\n".join(out)
+        cfg["llm_endpoint"] = pick_llm(endpoints)
+    warehouses = w.api_client.do("GET", "/api/2.0/sql/warehouses").get("warehouses", [])
 
-
-def _measures_yaml(measures) -> str:
-    out = []
-    for name, expr, label, comment in measures:
-        out += [
-            f"  - name: {name}",
-            f"    expr: {expr}",
-            f"    display_name: {_yaml_str(label)}",
-            f"    comment: {_yaml_str(comment)}",
-        ]
-    return "\n".join(out)
-
-
-def metric_view_yaml(catalog: str, schema: str) -> dict:
-    """02章で作るメトリクスビュー2つの YAML（名前 → YAML）。どちらも gold_inspection_item だけを元にする。"""
-    gold = f"{catalog}.{schema}.gold_inspection_item"
-    unit_source = (
-        "SELECT unit_serial, inspection_type, inspection_process_code, tester_id, plant_code, line_code, "
-        "product_code, model, destination, project, category, bearing_lot, min(tested_at) AS tested_at, "
-        "max(first_judge) AS first_ng, max(total_judge) AS final_ng "
-        f"FROM {gold} GROUP BY ALL"
-    )
-    unit = f"""version: 1.1
-comment: {_yaml_str("検査の台の粒度（1行＝1台×1検査工程）のメトリクス。台数・直行台数・直行率・最終の合格率。直行は、集計の範囲の中で初回の判定（first_judge）に NG が1つもない台")}
-source: {unit_source}
-fields:
-{_fields_yaml(_COMMON_FIELDS)}
-measures:
-{_measures_yaml([
-    ("units", "COUNT(DISTINCT unit_serial)", "台数", "製造番号の数"),
-    ("first_pass_units", "COUNT(DISTINCT unit_serial) - COUNT(DISTINCT CASE WHEN first_ng = 1 THEN unit_serial END)",
-     "直行台数", "集計の範囲の中で、初回の判定に NG が1つもない台の数。再検査で OK になった台は数えない"),
-    ("first_pass_yield", "try_divide(COUNT(DISTINCT unit_serial) - COUNT(DISTINCT CASE WHEN first_ng = 1 THEN unit_serial END), COUNT(DISTINCT unit_serial))",
-     "直行率", "直行台数 ÷ 台数（0〜1）"),
-    ("final_pass_rate", "try_divide(COUNT(DISTINCT unit_serial) - COUNT(DISTINCT CASE WHEN final_ng = 1 THEN unit_serial END), COUNT(DISTINCT unit_serial))",
-     "最終の合格率", "集計の範囲の中で、総合判定（再検査のあとの結果）に NG が1つもない台の割合（0〜1）"),
-])}
-"""
-    item_fields = _COMMON_FIELDS + [
-        ("item_code", "item_code", "検査項目コード", "検査項目（E2-000 など）"),
-        ("item_name", "item_name", "検査項目", "項目名（出力軸トルク1 など）"),
-        ("item_base_name", "regexp_replace(item_name, '[0-9]+$', '')", "検査項目（番号なし）", "項目名から末尾の番号を除いたもの（出力軸トルク など）"),
-        ("unit", "unit", "単位", "測定値の単位"),
-    ]
-    cpk = (
-        "try_divide(LEAST(MAX(upper_limit) - AVG(first_value), AVG(first_value) - MIN(lower_limit)), "
-        "3 * STDDEV(first_value))"
-    )
-    item = f"""version: 1.1
-comment: {_yaml_str("検査の明細の粒度（1行＝1台×1検査工程×1項目）のメトリクス。検査数・初回 NG の件数・NG 率・平均・標準偏差・Cpk")}
-source: {gold}
-fields:
-{_fields_yaml(item_fields)}
-measures:
-{_measures_yaml([
-    ("inspections", "COUNT(1)", "検査数", "明細の件数（項目ごとの検査の数）"),
-    ("first_ng_count", "SUM(first_judge)", "初回 NG の件数", "初回の判定が NG の明細の件数"),
-    ("ng_rate", "try_divide(SUM(first_judge), COUNT(1))", "NG 率", "初回 NG の件数 ÷ 検査数（0〜1）"),
-    ("mean_value", "AVG(first_value)", "平均", "初回の測定値の平均"),
-    ("stddev_value", "STDDEV(first_value)", "標準偏差", "初回の測定値の標準偏差"),
-    ("cpk", cpk, "Cpk",
-     "工程能力指数。min(上限−平均, 平均−下限) ÷ (3×標準偏差)。検査項目（item_code、ライン）ごとにまとめたときだけ意味がある。項目をまたいでまとめた値は使わない"),
-])}
-"""
-    return {"mv_inspection_unit": unit, "mv_inspection_item": item}
-
-
-def metric_view_sql(catalog: str, schema: str) -> dict:
-    """メトリクスビューを作る SQL（名前 → CREATE OR REPLACE VIEW ... WITH METRICS）。"""
-    return {
-        name: f"CREATE OR REPLACE VIEW `{catalog}`.`{schema}`.`{name}`\nWITH METRICS\nLANGUAGE YAML\nAS $$\n{yaml}$$"
-        for name, yaml in metric_view_yaml(catalog, schema).items()
-    }
-
-
-# ---------------------------------------------------------------- Genie Agent
-
-
-def _id(key: str) -> str:
-    """Genie Agent の定義の中で使う ID（32 桁の16進数）。同じ文字列からは同じ ID になる。"""
-    return hashlib.md5(key.encode()).hexdigest()
-
-
-INSTRUCTION = """あなたは、架空の駆動ユニット DU シリーズ（機種 DU-100・DU-110・DU-120S・DU-130H）を作る架空の工場の、品質の振り返りを手伝うアシスタントです。日本語で答えます。
-
-テーブルとビュー：
-- mv_inspection_unit（メトリクスビュー、台の粒度）：台数 units、直行台数 first_pass_units、直行率 first_pass_yield（0〜1）、最終の合格率 final_pass_rate。直行は、集計の範囲で初回の判定に NG が1つもない台。直行率・合格率はこのビューの MEASURE() で出す。
-- mv_inspection_item（メトリクスビュー、明細の粒度）：検査数 inspections、初回 NG の件数 first_ng_count、NG 率 ng_rate（0〜1）、平均 mean_value、標準偏差 stddev_value、Cpk cpk。Cpk は検査項目（item_code、ライン）ごとにまとめたときだけ使う。
-- gold_inspection_item：1行＝製造番号×検査項目×検査日時。unit_serial、inspection_type（sub サブユニット検査、asm 組立検査、eol 完成検査、out 出荷検査）、inspection_process_code、tester_id（例 E2-L02-T1）、line_code、product_code・model・destination（品目マスタから）、bearing_lot、item_code・item_name・unit、tested_at、first_value・first_judge（初回の値と判定。1＝NG）、retest_value・retest_judge（最後の再検査）、retest_count、total_judge、lower_limit・upper_limit。値の分布や1台の履歴を見るときに使う。
-- product_master：品目マスタ（product_code、product_name、model、destination、project、category）。
-- inspection_docs：文書（検査規格書・検査機の校正記録・不具合報告書・4M 変更連絡書・工作図・QC工程表・工程 FMEA）の本文と日本語の要約。doc_type はフォルダ名（spec、calibration、defect、change、drawing、qc-plan、fmea）。
-
-ボリューム docs：検査規格書（規格値の上下限。版ごと）、検査機の校正記録・校正証明書・校正作業記録票（テスタごとの校正の日と結果）、不具合報告書、4M 変更連絡書（部品のロットの切り替えなど）、工作図（組立図・部品図。表題欄に図面番号と改訂の記号）、QC工程表（工程番号 OP00〜OP70 ごとの管理項目・規格・測定器）、工程 FMEA（故障モード、S・O・D と AP、処置と期日）。
-
-文書の番号のつながり：図面番号（DW-DU-1000 など）→ QC工程表の工程番号（OP20 など）→ 工程 FMEA の行 → 検査規格書（QS-101〜104）→ 検査データ（inspection_type、inspection_process_code）→ 不具合報告書（DR-2026-111 など）。設計変更は ECN の番号で追う。
-
-答え方：
-- 「なぜ」を聞かれたら、まずテーブルで事実（日時、ライン、テスタ、機種、ロット、数値）を確かめ、次に文書で理由を探し、文書の名前を添えて答える。
-- NG 率・直行率は % で示す。テスタやロットで差があるかは、同じ検査の種類・同じ項目どうしで比べる。
-- 同じ値（規格の上下限など）が文書ごとに違うときは、文書ごとの値と版（改訂の記号、rev）と日付を並べ、どれが最新かを示す。最新の版を正とし、古い版を引いたままの文書やマスタを挙げる。
-- 数値を推測しない。データにないことは「データにない」と言う。"""
-
-TABLE_DESCRIPTIONS = {
-    "gold_inspection_item": "製造番号×検査項目×検査日時の1表。値の分布、1台の全工程の結果を見るときに使う。",
-    "inspection_docs": "文書（PDF）の本文と、ai_query で作った日本語の要約。",
-    "mv_inspection_item": "メトリクスビュー（明細の粒度）：検査数・初回 NG の件数・NG 率・平均・標準偏差・Cpk。",
-    "mv_inspection_unit": "メトリクスビュー（台の粒度）：台数・直行台数・直行率・最終の合格率。",
-    "product_master": "品目マスタ：品目・機種・仕向け・プロジェクト・カテゴリ。",
-}
-
-SAMPLE_QUESTIONS = [
-    "L02 の完成検査で NG が増えたのはいつから？テスタごとに比べて、理由も文書から教えて",
-    "ベアリングのロットごとに、L03 の完成検査の振動レベルの NG 率を比べて",
-    "出荷検査の外観の NG は、機種ごとにどう違う？",
-    "完成検査の絶縁抵抗の平均を、ラインとテスタごとに比べて。差のあるテスタはある？",
-    "直近の日の、ラインごとの直行率を見せて",
-]
-
-
-def build_definition(catalog: str, schema: str, docs_volume: str) -> dict:
-    """Genie Agent の定義（definition）を作る。
-
-    API の決まり：リストは決まった順に並べる（tables は identifier の順、その他は id の順）。
-    ID は 32 桁の16進数で、エージェントの中で重ならないこと。
-    """
-    fq = f"{catalog}.{schema}"
-    tables = sorted(
-        [{"identifier": f"{fq}.{name}", "description": desc} for name, desc in TABLE_DESCRIPTIONS.items()],
-        key=lambda t: t["identifier"],
-    )
-    sqls = [
-        (
-            "テスタごとの、完成検査の出力軸トルクの NG 率（日ごと）",
-            f"SELECT day, line_code, tester_id, MEASURE(inspections) AS inspections, "
-            f"round(MEASURE(ng_rate) * 100, 2) AS ng_pct, round(MEASURE(mean_value), 2) AS mean_value "
-            f"FROM {fq}.mv_inspection_item WHERE inspection_type = 'eol' AND item_base_name = '出力軸トルク' "
-            f"GROUP BY ALL ORDER BY day, line_code, tester_id",
-        ),
-        (
-            "ラインごとの直行率",
-            f"SELECT day, line_code, MEASURE(units) AS units, round(MEASURE(first_pass_yield) * 100, 2) AS fpy_pct "
-            f"FROM {fq}.mv_inspection_unit WHERE inspection_type = 'eol' GROUP BY ALL ORDER BY day, line_code",
-        ),
-    ]
-    return {
-        "config": {
-            "sample_questions": sorted(
-                [{"id": _id("sq" + q), "question": q} for q in SAMPLE_QUESTIONS], key=lambda x: x["id"]
+    def usable(warehouse_id: str) -> bool:
+        try:
+            r = w.statement_execution.execute_statement(
+                statement="SELECT 1", warehouse_id=warehouse_id, wait_timeout="50s"
             )
-        },
-        "resources": {
-            "tables": tables,
-            "volumes": [
-                {
-                    "path": docs_volume.rstrip("/") + "/",
-                    "description": "架空の DU シリーズの工場の文書（PDF）。検査規格書・検査機の校正記録・校正証明書・"
-                    "不具合報告書・4M 変更連絡書・工作図・QC工程表・工程 FMEA。NG が増えた理由、テスタの校正、ロットの切り替え、"
-                    "規格値、図面の改訂、工程の管理項目、故障モードを調べるときに引用する。",
-                }
-            ],
-        },
-        "instructions": {
-            "text_instruction": {"id": _id("ti"), "content": INSTRUCTION},
-            "example_question_sqls": sorted(
-                [{"id": _id("ex" + q), "question": q, "sql": s} for q, s in sqls], key=lambda x: x["id"]
-            ),
-        },
-    }
+            return r.status.state in (StatementState.SUCCEEDED, StatementState.CLOSED)  # RT は CLOSED で返す
+        except Exception:  # noqa: BLE001
+            return False
+
+    if not cfg["warehouse_id"]:  # サーバーレスで動いているものを優先する（Lakehouse//RT は除く）
+        cands = [x for x in warehouses if x.get("warehouse_type") != "REALTIME"]
+        cands.sort(key=lambda x: (not x.get("enable_serverless_compute"), x.get("state") != "RUNNING"))
+        cfg["warehouse_id"] = next((x["id"] for x in cands if usable(x["id"])), "")
+        assert cfg["warehouse_id"], (
+            "使える SQL ウェアハウスがありません。管理者に、ウェアハウスの CAN USE の権限を付けてもらうか、"
+            "入力欄 warehouse_id に使うウェアハウスの ID を入れてください。"
+        )
+    by_id = {x["id"]: x for x in warehouses}
+    rt = by_id.get(cfg["rt_warehouse_id"]) if cfg["rt_warehouse_id"] else None
+    if cfg["rt_warehouse_id"] and (not rt or rt.get("warehouse_type") != "REALTIME"):
+        print(
+            f"注意：rt_warehouse_id {cfg['rt_warehouse_id']} は、見える Lakehouse//RT のウェアハウスではありません。"
+        )
+    print("保存した:", save_config(me, cfg))
+    names = derived(cfg, me)
+    for k in (
+        "catalog",
+        "s3_base",
+        "llm_endpoint",
+        "warehouse_id",
+        "rt_warehouse_id",
+        "data_size",
+        "data_format",
+    ):
+        note = (
+            f"（{by_id.get(cfg[k], {}).get('name', '見つかりません')}）"
+            if k.endswith("warehouse_id") and cfg[k]
+            else ""
+        )
+        print(f"  {k:16}: {cfg[k] or '（なし）'}{note}")
+    print(f"  自分のスキーマ  : {cfg['catalog']}.{names['schema']}")
+    print(f"  自分の S3      : {names['landing_url']}")
+    return cfg
+
+
+def create_my_place(spark, catalog: str, schema: str, landing_url: str) -> None:
+    """自分のスキーマと、ボリューム3つ（landing は S3 の外部ボリューム、work・docs はマネージド）を作る。"""
+    fq = f"`{catalog}`.`{schema}`"
+    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {fq} COMMENT '{SCHEMA_COMMENT}'")
+    try:
+        spark.sql(
+            f"CREATE EXTERNAL VOLUME IF NOT EXISTS {fq}.landing LOCATION '{landing_url}' "
+            "COMMENT '検査データのファイルと文書の PDF が届く場所（S3）'"
+        )
+    except Exception as e:  # noqa: BLE001
+        if "LOCATION_OVERLAP" not in str(e):
+            raise
+        raise RuntimeError(  # 同じ S3 のパスを、別のスキーマの外部ボリュームがすでに使っている
+            f"S3 のパス {landing_url} は、別の外部ボリュームがすでに使っています。"
+            "前に別のスキーマ名で実行していたら、そのスキーマを 99_cleanup で片付けるか、s3_base を別の値にしてください。"
+        ) from None
+    loc = spark.sql(f"DESCRIBE VOLUME {fq}.landing").first()["storage_location"]
+    if loc.rstrip("/") != landing_url.rstrip("/"):
+        print(f"注意：landing は前に作った場所 {loc} のまま使います（いまの設定では {landing_url}）。")
+    spark.sql(f"CREATE VOLUME IF NOT EXISTS {fq}.work COMMENT '翌日以降に届く分の控え'")
+    spark.sql(f"CREATE VOLUME IF NOT EXISTS {fq}.docs COMMENT 'Genie Agent が読む文書の PDF'")
+
+
+def prepare_data(spark, size: str, fmt: str, landing: str, future: str, work: str) -> None:
+    """合成の検査データを作って landing（と、翌日以降の分を future）に置く。同じ設定のデータがあれば作り直さない。"""
+    import tempfile
+
+    from factory_handson import synth
+
+    syn_cfg = synth.config_from(size)
+    want = {"config": synth.config_dict(syn_cfg), "format": fmt}
+    manifest_path = f"{work}/manifest.json"
+    print("規模の見積もり:", synth.estimate(syn_cfg))
+    have = None
+    if os.path.exists(manifest_path):
+        with open(manifest_path, encoding="utf-8") as f:
+            have = json.load(f)
+    header_dir = f"{landing}/{SOURCES['header']}"
+    if have and not (os.path.isdir(header_dir) and os.listdir(header_dir)):
+        print("控えはありますが、取り込み元のファイルがありません。同じ設定で作り直します:", header_dir)
+        have = None  # S3 の場所を作り直したときなど
+    if have and {k: have.get(k) for k in want} == want:
+        print("同じ設定で作ったデータがあるので、作り直しません:", manifest_path)
+        return
+    if have:
+        raise RuntimeError(
+            f"前に別の設定（{have.get('config', {}).get('lines')} ライン、形式 {have.get('format')}）で作ったデータがあります。"
+            "作り直すときは、99_cleanup で片付けてから、もう一度 00_setup を実行してください。"
+        )
+    if size == "s":  # このノートブックのコンピュートの一時フォルダに作ってからコピーする
+        with tempfile.TemporaryDirectory() as tmp:
+            m = synth.generate(tmp, syn_cfg, fmt=fmt)
+            print("landing:", copy_tree(f"{tmp}/landing", landing), "ファイル →", landing)
+            print("future :", copy_tree(f"{tmp}/future", future), "ファイル →", future)
+        want["rows"] = m["rows"]
+    else:  # m 以上は Spark で並列に作る
+        from factory_handson import synth_spark
+
+        want.update(synth_spark.write_spark(spark, syn_cfg, landing, future, fmt=fmt))
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(want, f, ensure_ascii=False, indent=2)
+    print("書いた:", manifest_path, json.dumps(want.get("rows", want.get("estimate")), ensure_ascii=False))
+
+
+# ---------------------------------------------------------------- Genie Agent（06章。定義は notebooks/lib/genie_instructions.md と、06章のセル）
 
 
 def find_agent_id(api, display_name: str) -> str:
     """表示名が同じ Genie Agent の ID を返す（なければ空）。api は WorkspaceClient().api_client.do。"""
     token = ""
     while True:
-        r = api("GET", "/api/2.0/genie/agents", query={"page_size": 100, **({"page_token": token} if token else {})})
+        r = api(
+            "GET",
+            "/api/2.0/genie/agents",
+            query={"page_size": 100, **({"page_token": token} if token else {})},
+        )
         for a in r.get("genie_agents", []):
             if a.get("display_name") == display_name:
                 return a["name"].split("/")[-1]
@@ -484,28 +329,7 @@ def find_agent_id(api, display_name: str) -> str:
             return ""
 
 
-def upsert_agent(api, display_name: str, warehouse_id: str, definition: dict, agent_id: str = "") -> str:
-    """Genie Agent を作る（同じ表示名があれば更新する）。api は WorkspaceClient().api_client.do。ID を返す。"""
-    body = {
-        "display_name": display_name,
-        "description": "架空の DU シリーズの工場の検査データと文書に答える（ハンズオン教材）。",
-        "warehouse_id": warehouse_id,
-        "definition": definition,
-    }
-    if agent_id:
-        try:
-            api("GET", f"/api/2.0/genie/agents/{agent_id}")
-        except Exception:  # noqa: BLE001  消されていたら作り直す
-            agent_id = ""
-    agent_id = agent_id or find_agent_id(api, display_name)  # 同じ名前のものがあれば、それを更新する
-    if agent_id:
-        api("PATCH", f"/api/2.0/genie/agents/{agent_id}?update_mask=description,warehouse_id,definition", body=body)
-        return agent_id
-    r = api("POST", "/api/2.0/genie/agents", body=body)
-    return r["name"].split("/")[-1]
-
-
-# ---------------------------------------------------------------- 06章の AI/BI ダッシュボード
+# ---------------------------------------------------------------- 07章の AI/BI ダッシュボード
 
 
 def _field(name: str, expr: str | None = None) -> dict:
@@ -544,7 +368,10 @@ def _filter(name, field, label, datasets, pos) -> dict:
                 "version": 2,
                 "widgetType": "filter-multi-select",
                 "encodings": {
-                    "fields": [{"fieldName": field, "displayName": label, "queryName": f"{name}_{ds}"} for ds in datasets]
+                    "fields": [
+                        {"fieldName": field, "displayName": label, "queryName": f"{name}_{ds}"}
+                        for ds in datasets
+                    ]
                 },
                 "frame": {"showTitle": True, "title": label},
             },
@@ -556,20 +383,23 @@ def _filter(name, field, label, datasets, pos) -> dict:
 def build_dashboard(catalog: str, schema: str) -> dict:
     """品質の振り返りのダッシュボード（AI/BI、serialized_dashboard の中身）を作る。
 
-    数字はメトリクスビュー2つから、値の分布は gold_inspection_item から引く。パレートの累積の割合は、
-    データセットの SQL の側で計算する（メトリクスビューには入れない）。
+    数字はメトリクスビュー mv_inspection から、パレートと値の分布は gold_inspection_item から引く。
+    パレートの累積の割合は、データセットの SQL の側で計算する。
     """
     fq = f"{catalog}.{schema}"
     datasets = [
-        {"name": "ds_unit", "displayName": "台の粒度（メトリクスビュー）", "asset_name": f"{fq}.mv_inspection_unit"},
-        {"name": "ds_item", "displayName": "明細の粒度（メトリクスビュー）", "asset_name": f"{fq}.mv_inspection_item"},
+        {
+            "name": "ds_mv",
+            "displayName": "検査の指標（メトリクスビュー）",
+            "asset_name": f"{fq}.mv_inspection",
+        },
         {
             "name": "ds_pareto",
             "displayName": "NG のパレート（累積の割合つき。全体）",
             "queryLines": [
                 "WITH ng AS (\n",
-                "  SELECT concat(inspection_type, ' ', item_base_name) AS item, MEASURE(first_ng_count) AS ng\n",
-                f"  FROM {fq}.mv_inspection_item GROUP BY ALL\n",
+                "  SELECT concat(inspection_type, ' ', regexp_replace(item_name, '[0-9]+$', '')) AS item, sum(first_judge) AS ng\n",
+                f"  FROM {fq}.gold_inspection_item GROUP BY ALL\n",
                 ")\n",
                 "SELECT item, ng, sum(ng) OVER (ORDER BY ng DESC, item ROWS UNBOUNDED PRECEDING) / sum(ng) OVER () AS cum_share\n",
                 "FROM ng WHERE ng > 0 ORDER BY ng DESC, item\n",
@@ -597,7 +427,12 @@ def build_dashboard(catalog: str, schema: str) -> dict:
             name,
             ds,
             [_field(f"measure({measure})", f"MEASURE(`{measure}`)")],
-            {"version": 2, "widgetType": "counter", "encodings": {"value": enc}, "frame": {"showTitle": True, "title": label}},
+            {
+                "version": 2,
+                "widgetType": "counter",
+                "encodings": {"value": enc},
+                "frame": {"showTitle": True, "title": label},
+            },
             {"x": x, "y": 2, "width": 2, "height": 3},
         )
 
@@ -608,27 +443,44 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                 "multilineTextboxSpec": {
                     "lines": [
                         "## DU 検査の振り返り\n",
-                        "02章のメトリクスビュー（台の粒度・明細の粒度）と Gold の表から作ったダッシュボード（Genie App Builder が使えない環境の代わり）。",
+                        "02章のメトリクスビューと Gold の表から作ったダッシュボード（Genie App Builder が使えない環境の代わり）。",
                     ]
                 },
             },
             "position": {"x": 0, "y": 0, "width": 4, "height": 2},
         },
-        _filter("f_model", "model", "機種", ["ds_unit", "ds_item", "ds_values"], {"x": 4, "y": 0, "width": 1, "height": 2}),
-        _filter("f_dest", "destination", "仕向け", ["ds_unit", "ds_item", "ds_values"], {"x": 5, "y": 0, "width": 1, "height": 2}),
-        counter("c_units", "ds_unit", "units", "台数", 0),
-        counter("c_fpy", "ds_unit", "first_pass_yield", "直行率", 2, pct),
-        counter("c_ng", "ds_item", "first_ng_count", "初回 NG の件数", 4),
+        _filter(
+            "f_model", "model", "機種", ["ds_mv", "ds_values"], {"x": 4, "y": 0, "width": 1, "height": 2}
+        ),
+        _filter(
+            "f_dest",
+            "destination",
+            "仕向け",
+            ["ds_mv", "ds_values"],
+            {"x": 5, "y": 0, "width": 1, "height": 2},
+        ),
+        counter("c_units", "ds_mv", "units", "台数", 0),
+        counter("c_fpy", "ds_mv", "first_pass_yield", "直行率", 2, pct),
+        counter("c_ng", "ds_mv", "ng_rate", "NG 率（初回）", 4, pct),
         _widget(
             "yield",
-            "ds_unit",
-            [_field("day"), _field("line_code"), _field("measure(first_pass_yield)", "MEASURE(`first_pass_yield`)")],
+            "ds_mv",
+            [
+                _field("day"),
+                _field("line_code"),
+                _field("measure(first_pass_yield)", "MEASURE(`first_pass_yield`)"),
+            ],
             {
                 "version": 3,
                 "widgetType": "line",
                 "encodings": {
                     "x": {"fieldName": "day", "scale": {"type": "temporal"}, "displayName": "日"},
-                    "y": {"fieldName": "measure(first_pass_yield)", "scale": q, "displayName": "直行率", "format": pct},
+                    "y": {
+                        "fieldName": "measure(first_pass_yield)",
+                        "scale": q,
+                        "displayName": "直行率",
+                        "format": pct,
+                    },
                     "color": {"fieldName": "line_code", "scale": cat, "displayName": "ライン"},
                 },
                 "frame": {"showTitle": True, "title": "ラインごとの直行率（全検査の種類）"},
@@ -643,7 +495,11 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                 "version": 3,
                 "widgetType": "bar",
                 "encodings": {
-                    "x": {"fieldName": "item", "scale": {"type": "categorical", "sort": {"by": "y-reversed"}}, "displayName": "検査の種類・項目"},
+                    "x": {
+                        "fieldName": "item",
+                        "scale": {"type": "categorical", "sort": {"by": "y-reversed"}},
+                        "displayName": "検査の種類・項目",
+                    },
                     "y": {"fieldName": "sum(ng)", "scale": q, "displayName": "初回 NG の件数"},
                 },
                 "frame": {"showTitle": True, "title": "NG のパレート（初回 NG の件数。全体）"},
@@ -664,21 +520,23 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                         {"fieldName": "cum_share", "displayName": "累積の割合", "format": pct},
                     ]
                 },
-                "frame": {"showTitle": True, "title": "パレートの累積の割合（全体。機種・仕向けの絞り込みは効かない）"},
+                "frame": {
+                    "showTitle": True,
+                    "title": "パレートの累積の割合（全体。機種・仕向けの絞り込みは効かない）",
+                },
             },
             {"x": 0, "y": 18, "width": 3, "height": 5},
             disaggregated=True,
         ),
         _widget(
             "tester",
-            "ds_item",
+            "ds_mv",
             [
                 _field("tester_id"),
                 _field("item_name"),
                 _field("measure(inspections)", "MEASURE(`inspections`)"),
                 _field("measure(ng_rate)", "MEASURE(`ng_rate`)"),
                 _field("measure(mean_value)", "MEASURE(`mean_value`)"),
-                _field("measure(cpk)", "MEASURE(`cpk`)"),
             ],
             {
                 "version": 2,
@@ -690,10 +548,9 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                         {"fieldName": "measure(inspections)", "displayName": "検査数"},
                         {"fieldName": "measure(ng_rate)", "displayName": "NG 率", "format": pct},
                         {"fieldName": "measure(mean_value)", "displayName": "平均"},
-                        {"fieldName": "measure(cpk)", "displayName": "Cpk"},
                     ]
                 },
-                "frame": {"showTitle": True, "title": "テスタの比較（テスタ×検査項目。Cpk は項目ごとの値）"},
+                "frame": {"showTitle": True, "title": "テスタの比較（テスタ×検査項目）"},
             },
             {"x": 0, "y": 11, "width": 3, "height": 7},
         ),
@@ -705,11 +562,18 @@ def build_dashboard(catalog: str, schema: str) -> dict:
                 "version": 3,
                 "widgetType": "scatter",
                 "encodings": {
-                    "x": {"fieldName": "tested_at", "scale": {"type": "temporal"}, "displayName": "検査の日時"},
+                    "x": {
+                        "fieldName": "tested_at",
+                        "scale": {"type": "temporal"},
+                        "displayName": "検査の日時",
+                    },
                     "y": {"fieldName": "first_value", "scale": q, "displayName": "出力軸トルク N·m"},
                     "color": {"fieldName": "tester_id", "scale": cat, "displayName": "テスタ"},
                 },
-                "frame": {"showTitle": True, "title": "値の分布：L02 完成検査 E2 の出力軸トルク（テスタごと）"},
+                "frame": {
+                    "showTitle": True,
+                    "title": "値の分布：L02 完成検査 E2 の出力軸トルク（テスタごと）",
+                },
             },
             {"x": 3, "y": 11, "width": 3, "height": 7},
             disaggregated=True,
@@ -717,5 +581,12 @@ def build_dashboard(catalog: str, schema: str) -> dict:
     ]
     return {
         "datasets": datasets,
-        "pages": [{"name": "review", "displayName": "品質の振り返り", "pageType": "PAGE_TYPE_CANVAS", "layout": layout}],
+        "pages": [
+            {
+                "name": "review",
+                "displayName": "品質の振り返り",
+                "pageType": "PAGE_TYPE_CANVAS",
+                "layout": layout,
+            }
+        ],
     }

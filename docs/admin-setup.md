@@ -114,9 +114,9 @@ Lakehouse//RT は読み取り（`SELECT`）だけで、表を作れません。0
 | 項目 | 内容 | 使う章 |
 |---|---|---|
 | Lakehouse RT | Public Preview。上の 4. | 05 |
-| Governed agentic app-building（Genie App Builder・App Spaces） | Beta。無効ならダッシュボードで代える（06章の代わりの手順） | 06 |
-| Genie Agent のボリュームのファイルの分析 | ボリュームの PDF を読む | 07 |
-| cross-Geo processing（アカウント管理者） | 東京など、モデルがない地域で、ボリュームのファイルの分析を使うとき | 07 |
+| Governed agentic app-building（Genie App Builder・App Spaces） | Beta。無効ならダッシュボードで代える（07章の代わりの手順） | 07 |
+| Genie Agent のボリュームのファイルの分析 | ボリュームの PDF を読む | 06 |
+| cross-Geo processing（アカウント管理者） | 東京など、モデルがない地域で、ボリュームのファイルの分析を使うとき | 06 |
 
 ## 6. 参考：付録 A1・A2 を実際に動かすとき
 

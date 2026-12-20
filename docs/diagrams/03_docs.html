@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- 03章の図「文書の PDF をテキストにし、要約する」。dev/render_diagrams.sh で notebooks/images/03_docs.png にする -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="height" content="230">
+<link rel="stylesheet" href="style.css">
+<style>
+  .row { display: grid; grid-template-columns: 1fr 70px 1.2fr 70px 1.2fr; align-items: stretch; }
+  .box { display: flex; flex-direction: column; gap: 6px; }
+  .box h2 { margin: 0; }
+  .box .name { font-family: monospace; font-size: 16px; color: #3C4A57; }
+  .src { background: var(--kb); border-color: var(--k); }
+  .t { background: #fff; border-color: #8795A1; }
+  .kind { font-size: 13px; color: #5A6B7B; }
+  .arrow::before { content: ""; flex: 1; height: 3px; background: #5A6B7B; }
+  .arrow::after { content: "▶"; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>文書の PDF をテキストにし、日本語で要約する</h1>
+  <div class="row">
+    <div class="box src k-file"><h2>文書の PDF</h2><p>検査規格書・校正記録・不具合報告書など。スキャンした紙の PDF もある</p></div>
+    <div class="arrow"></div>
+    <div class="box t"><span class="kind">ストリーミングテーブル</span><h2>ai_parse_document</h2><p>PDF を読み、見出し・本文・表をテキストにする</p><div class="name">inspection_docs_text</div></div>
+    <div class="arrow"></div>
+    <div class="box t"><span class="kind">ストリーミングテーブル</span><h2>ai_query</h2><p>LLM に指示して、日本語で3文に要約する</p><div class="name">inspection_docs</div></div>
+  </div>
+</div>
+</body>
+</html>
