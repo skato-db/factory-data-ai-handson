@@ -1,6 +1,6 @@
 # 使う機能の状態（GA / Preview / Beta）
 
-2026-12-17 に、公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。
+2026-12-17 に（メトリクスビューの行は 2026-12-18 に）、公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。
 ページの冒頭に Preview・Beta の表記がないものを GA とした。各章を作るとき、ハンズオンの前に、もう一度確かめる。
 
 | 機能 | 状態 | 使う章 | 根拠 |
@@ -9,7 +9,10 @@
 | `read_files` | GA | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/read_files |
 | ストリーミングテーブル・マテリアライズドビュー | GA | 02・05 | https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
 | `try_cast` | GA | 02 | https://docs.databricks.com/aws/en/sql/language-manual/functions/try_cast |
-| `ai_parse_document` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
+| `COPY INTO` | GA | 02・04 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/ |
+| `MERGE INTO` | GA | 02・04 | https://docs.databricks.com/aws/en/sql/language-manual/delta-merge-into |
+| `AUTO CDC`（Python の `create_auto_cdc_flow`） | GA | 付録 A4 | https://docs.databricks.com/aws/en/ldp/cdc |
+| `ai_parse_document` | GA | 03・付録 A5 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
 | `ai_query` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_query |
 | `ai_extract` | GA | 03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_extract |
 | Lakeflow Jobs のスケジュール | GA | 04 | https://docs.databricks.com/aws/en/jobs/scheduled |
@@ -21,17 +24,21 @@
 | Lakehouse//RT で Lakebase の表を読む | Beta | （参考） | https://docs.databricks.com/aws/en/oltp/projects/query-lakehouse-rt |
 | Lakehouse//RT で UC の Python UDF | Beta（一部のリージョン） | （使わない） | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-python-udfs |
 | Statement Execution API | GA（v2 は Lakehouse//RT 向け。状態は05章を作るときに確かめる） | 05 | https://docs.databricks.com/aws/en/dev-tools/sql-execution-tutorial |
-| liquid clustering | GA | 05 | https://docs.databricks.com/aws/en/tables/clustering |
+| liquid clustering | GA | 02（`rt_unit_inspection`）・05 | https://docs.databricks.com/aws/en/tables/clustering |
 | 自動の liquid clustering（`CLUSTER BY AUTO`） | GA | 05（紹介） | https://docs.databricks.com/aws/en/tables/automatic-liquid-clustering |
 | 予測的最適化（predictive optimization） | GA | 05（紹介） | https://docs.databricks.com/aws/en/optimizations/predictive-optimization |
 | `OPTIMIZE ... EXTENDED`（キーを選ぶ） | Beta | （使わない） | https://docs.databricks.com/aws/en/tables/operations/optimize-extended |
-| メトリクスビュー | GA | 05（候補） | https://docs.databricks.com/aws/en/metric-views/ |
+| メトリクスビュー（YAML の定義、`MEASURE()` での照会） | GA（2026-12-18 に確認。ページの冒頭に Preview・Beta の表記なし） | 02・05・06・07 | https://docs.databricks.com/aws/en/uc-semantics/metric-views/ |
+| メトリクスビューの照会のときの結合 | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/user-joins |
+| メトリクスビューどうしの関係（relationships） | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/relationships |
 | Genie App Builder | **Beta** | 06 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
 | AI/BI ダッシュボード | GA | 06（代わり） | https://docs.databricks.com/aws/en/ai-bi/ |
-| Genie Agents | GA | 07 | https://docs.databricks.com/aws/en/genie-agents/ |
-| Genie Agent のボリュームのファイルの分析 | GA。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07 | https://docs.databricks.com/aws/en/genie-agents/volumes |
+| Genie Agents | GA | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/ |
+| Genie Agents の API（Agent mode・Chat mode） | GA | 07 | https://docs.databricks.com/aws/en/genie-agents/conversation-api |
+| Genie Agent のボリュームのファイルの分析 | GA。東京は、アカウントの管理者が cross-Geo processing を有効にする必要がある | 07・付録 A5 | https://docs.databricks.com/aws/en/genie-agents/volumes |
 | Lakehouse Federation（PostgreSQL） | GA | 付録 A1 | https://docs.databricks.com/aws/en/query-federation/postgresql |
 | Lakeflow Connect：SQL Server | GA | 01・付録 A1 | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-overview |
 | Zerobus Ingest | GA | 付録 A2 | https://docs.databricks.com/aws/en/ingestion/zerobus-overview |
 | Python Data Source | GA | 付録 A3 | https://docs.databricks.com/aws/en/pyspark/datasources |
-| Lakeflow Spark Declarative Pipelines | GA | 付録 A4 | https://docs.databricks.com/aws/en/ldp/ |
+| Lakeflow Spark Declarative Pipelines（Python の API、一時的なビュー、期待値を含む） | GA | 付録 A4 | https://docs.databricks.com/aws/en/ldp/ |
+| Declarative Automation Bundles | GA | 04（紹介） | https://docs.databricks.com/aws/en/dev-tools/bundles/ |

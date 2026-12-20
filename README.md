@@ -3,7 +3,7 @@
 工場の検査データ（工程ごとの検査結果の CSV、検査規格書・不具合報告書の PDF）を、Databricks で取り込み・加工し、低遅延の照会、アプリ、エージェントにつなぐハンズオン教材です。
 題材は架空の駆動ユニット DU シリーズを作る架空の工場（`P01`・`P02`、ライン `L01`〜`L04`）。データと文書はすべて合成です。
 
-> **計画段階**：いまあるのは、開発の決まり、合成データの雛形、実データを入れないための仕組みと、計画だけです。各章のノートブックは目次だけで、まだ動きません。計画は [docs/plan.md](docs/plan.md)、データの設計は [docs/data-design.md](docs/data-design.md) にあります。
+受講者はリポジトリを Git フォルダとしてクローンし、`notebooks/00_setup` に設定を入れて、上から順に実行します。計画は [docs/plan.md](docs/plan.md)、データの設計は [docs/data-design.md](docs/data-design.md)、管理者の準備は [docs/admin-setup.md](docs/admin-setup.md) にあります。
 
 ## 狙い
 
@@ -11,14 +11,14 @@
 - 全工程の検査を1つの Gold の表にまとめ、直行率・工程能力（Cpk）・NG のパレートを出し、検査機の校正のずれ、テスタの差、部品のロットの影響を、データと文書の両方からたどれるようになる。
 - 同じ表を、用途に合ったコンピュートで引けるようになる：集計と加工はサーバーレス、現場の端末やアプリからの選択的な照会は **Lakehouse//RT**、自然言語の問いは Genie Agent。
 
-## 章（予定）
+## 章
 
 | 章 | ノートブック | 内容 | 時間 |
 |---|---|---|---|
 | 00 | `00_setup` | 設定を入れ、自分のスキーマ・ボリュームを作り、合成の検査データを作って置く | 15分 |
 | 01 | `01_extraction_overview` | 工場のデータを入れる方式の整理と選び方（読むだけ） | 15分 |
-| 02 | `02_autoloader_medallion` | 検査結果の CSV を Auto Loader で取り込み、Bronze → Silver → Gold（直行率・Cpk） | 35分 |
-| 03 | `03_docs_ai` | 検査規格書・不具合報告書の PDF を `ai_parse_document` と `ai_query` で読み、規格値をマスタと突き合わせる | 15分 |
+| 02 | `02_autoloader_medallion` | 検査結果のファイルを SQL（COPY INTO・MERGE INTO）で増分に取り込み、Bronze → Silver → Gold（製造番号×検査項目×検査日時の1表）にし、メトリクスビューで直行率・NG 率・Cpk を定義する | 35分 |
+| 03 | `03_docs_ai` | 検査規格書・検査機の校正記録・不具合報告書の PDF を `ai_parse_document` と `ai_query` で読み、規格値をマスタと突き合わせる | 15分 |
 | 04 | `04_jobs_schedule` | 02と03を Lakeflow Jobs でつなぎ、毎朝自動で流す | 15分 |
 | 05 | `05_lakehouse_rt` | **Lakehouse//RT**（Public Preview）で、製造番号やラインで絞った照会を1秒未満で返し、サーバーレスと速さを比べる | 25分 |
 | 06 | `06_app_builder` | Genie App Builder で品質の振り返りアプリ（Beta。使えない環境は AI/BI ダッシュボード） | 25分 |
@@ -26,7 +26,7 @@
 | 08 | `08_rag_next` | RAG エージェント（別の教材への案内） | 5分 |
 | 99 | `99_cleanup` | 自分で作ったものを片付ける | 3分 |
 
-付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章を SDP のパイプラインにする。
+付録（任意）：`A1` MES の DB を Federation・Lakeflow Connect で読む、`A2` 検査機の PC から Zerobus Ingest で直接送る、`A3` Python Data Source で架空の検査装置の API を読む、`A4` 02章と同じ表を Lakeflow Spark Declarative Pipelines（Python）で作る。`A5` 工作図・QC工程表・工程 FMEA を置いて、検査データとまたいで探す。
 
 各機能の状態は [docs/feature-status.md](docs/feature-status.md) にあります。
 
@@ -34,8 +34,8 @@
 
 - Databricks on AWS。Lakehouse//RT は東京（`ap-northeast-1`）で使える（Public Preview）。
 - Unity Catalog、サーバーレスのコンピュート（ノートブックは環境バージョン 4 以上）、サーバーレスの SQL ウェアハウス。
-- 管理者が用意する共有のもの：カタログ（管理されたストレージの場所を付ける）、S3 の外部ロケーション、Lakehouse//RT のウェアハウス。手順は [docs/admin-setup.md](docs/admin-setup.md)（下書き）。
-- 受講者はリポジトリを Git フォルダとしてクローンし、`00_setup` に設定を入れて上から実行する（各章ができてから）。
+- 管理者が用意する共有のもの：カタログ（管理されたストレージの場所を付ける）、S3 の外部ロケーション、Lakehouse//RT のウェアハウス。手順は [docs/admin-setup.md](docs/admin-setup.md)。
+- 受講者はリポジトリを Git フォルダとしてクローンし、`00_setup` に設定を入れて上から実行する。
 
 ## 実データを入れないための仕組み
 
@@ -70,6 +70,7 @@ python -m pytest -q && ruff check . && ruff format --check .
 python -m factory_handson.cli data --out build/synth --size s   # 合成データを作る（build/ はコミットしない）
 python3 dev/nb_convert.py notebooks/<名前>.py                       # 下書きの .py を .ipynb（環境バージョン 4）にする
 python3 dev/run_notebook_test.py --profile <p> --upload -p catalog=<c> -p s3_base=s3://<bucket>/<prefix> 00_setup
+# 作業中の src/ や文書の PDF を試すとき：--src <フォルダ> --docs <フォルダ>
 ```
 
 ルールは [CLAUDE.md](CLAUDE.md)。

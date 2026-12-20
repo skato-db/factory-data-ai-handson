@@ -34,13 +34,21 @@ def cli(profile: str, *args: str, check: bool = True) -> dict | list | None:
     return json.loads(p.stdout) if p.stdout.strip() else None
 
 
-def upload(profile: str, root: str) -> None:
-    """notebooks/ と src/ を一時フォルダにまとめ、ワークスペースの root へ上げる。"""
+def upload(
+    profile: str, root: str, src: pathlib.Path | None = None, docs: pathlib.Path | None = None
+) -> None:
+    """notebooks/ と src/ と docs/pdf/ を一時フォルダにまとめ、ワークスペースの root へ上げる。
+
+    src・docs を渡すと、リポジトリの src/・docs/pdf/ の代わりに、その中身を上げる（作業中の版を試すとき）。
+    """
     with tempfile.TemporaryDirectory() as tmp:
         stage = pathlib.Path(tmp) / "repo"
         ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
         shutil.copytree(REPO / "notebooks", stage / "notebooks", ignore=ignore)
-        shutil.copytree(REPO / "src", stage / "src", ignore=ignore)
+        shutil.copytree(src or REPO / "src", stage / "src", ignore=ignore)
+        pdf = docs or REPO / "docs" / "pdf"
+        if pdf.is_dir():
+            shutil.copytree(pdf, stage / "docs" / "pdf", ignore=ignore)
         # 下書きの .py のノートブックがあれば、.ipynb（環境バージョン 4）にしてから上げる
         for py in (stage / "notebooks").rglob("*.py"):
             if py.read_text(encoding="utf-8").startswith(nb_convert.HEADER):
@@ -104,14 +112,16 @@ def main():
     a.add_argument(
         "--root", default="", help="ワークスペースのフォルダ（既定 /Users/<自分>/factory-data-ai-handson）"
     )
-    a.add_argument("--upload", action="store_true", help="先に notebooks/ と src/ を上げる")
+    a.add_argument("--upload", action="store_true", help="先に notebooks/ と src/ と docs/pdf/ を上げる")
+    a.add_argument("--src", type=pathlib.Path, help="src/ の代わりに上げるフォルダ（作業中の版を試すとき）")
+    a.add_argument("--docs", type=pathlib.Path, help="docs/pdf/ の代わりに上げるフォルダ")
     a.add_argument("-p", "--param", action="append", default=[], help="ウィジェットの値 key=value")
     a.add_argument("notebooks", nargs="*")
     args = a.parse_args()
     me = cli(args.profile, "current-user", "me")["userName"]
     root = args.root or f"/Users/{me}/factory-data-ai-handson"
     if args.upload:
-        upload(args.profile, root)
+        upload(args.profile, root, args.src, args.docs)
     params = dict(kv.split("=", 1) for kv in args.param)
     ok = all([run(args.profile, root, nb, params) for nb in args.notebooks])
     sys.exit(0 if ok else 1)
