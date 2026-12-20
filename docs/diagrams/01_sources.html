@@ -1,22 +1,18 @@
 <!doctype html>
-<!-- 01章の図「データの置き場 × Databricks の機能（列の見出しが2つの軸）」。dev/render_diagrams.sh で notebooks/images/01_sources.png にする。
+<!-- 01章の図「データの置き場 × Databricks の機能」。dev/render_diagrams.sh で notebooks/images/01_sources.png にする。
      状態（Public Preview・Beta）は図に書かない。docs/feature-status.md にある -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="height" content="910">
+<meta name="height" content="800">
 <link rel="stylesheet" href="style.css">
 <style>
   table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
   th, td { border-bottom: 1px solid #D5DCE2; padding: 14px 12px; vertical-align: top; font-size: 18px; line-height: 1.5; text-align: left; }
   thead th { font-size: 17px; background: #EEF1F4; border-bottom: 2px solid #8795A1; }
   thead th small { display: block; font-size: 13px; font-weight: 400; color: #5A6B7B; }
-  thead th { border-left: 1px solid #D5DCE2; border-bottom: 1px solid #C5CED6; text-align: center; }
-  thead th.corner { border-left: 0; text-align: left; vertical-align: top; }
-  thead tr.ax1 th { font-size: 19px; background: #E3E8EC; }
-  thead tr.ax2 th { font-size: 18px; }
-  thead tr.ax3 th { font-size: 17px; background: #F7F8FA; border-bottom: 2px solid #8795A1; }
-  thead tr.ax3 th small, thead tr.ax2 th small { display: inline; margin-left: 8px; }
+  thead th { border-left: 1px solid #D5DCE2; }
+  thead th.corner { border-left: 0; }
   td + td { border-left: 1px solid #E3E8EC; }
   td.src { background: var(--kb); border-left: 8px solid var(--k); }
   td.src b { font-size: 20px; display: block; }
@@ -33,13 +29,11 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>データの置き場ごとに、使える Databricks の機能（列の見出しが2つの軸）</h1>
+  <h1>データの置き場ごとに、使える Databricks の機能</h1>
   <table>
-    <colgroup><col style="width:230px"><col style="width:380px"><col style="width:520px"><col></colgroup>
+    <colgroup><col style="width:230px"><col style="width:380px"><col style="width:500px"><col></colgroup>
     <thead>
-      <tr class="ax1"><th rowspan="3" class="corner">データの置き場</th><th colspan="2">Databricks が取りに行く</th><th>発生元から送る</th></tr>
-      <tr class="ax2"><th><span class="term-a"></span></th><th colspan="2">取り込む<small>Delta の表にためる</small></th></tr>
-      <tr class="ax3"><th>A<small>元の場所のまま SQL で読む</small></th><th>B<small>Lakeflow Connect のコネクターか、コード（SQL・Spark の API）で取りに行く</small></th><th>C<small>送る側が表に書き込む</small></th></tr>
+      <tr><th class="corner">データの置き場</th><th>A. <span class="term-a"></span><small>Databricks が取りに行き、元の場所のまま SQL で読む</small></th><th>B. 取り込む<small>Databricks が Lakeflow Connect で取りに行き、Delta の表にためる</small></th><th>C. 発生元から送る<small>送る側が Delta の表に書き込む</small></th></tr>
     </thead>
     <tr>
       <td class="src k-db"><b>DB・DWH</b><small>業務システム・基幹システムの DB、DWH</small></td>
@@ -71,7 +65,7 @@
       <td class="none">—</td>
     </tr>
   </table>
-  <div class="foot">見出しの上の段は誰が動かすか、下の段はデータを動かすか。発生元から送って、その場で読む方式はない。<br>SharePoint などの文書の置き場は SaaS に、ほかの組織の表は DB・DWH に含めた。Lakeflow Connect のカッコの中は、公式ドキュメントのコネクターの分け方。</div>
+  <div class="foot">A・B は Databricks が取りに行き、C は発生元が送る。B・C はデータを Delta の表にためる。SharePoint などの文書の置き場は SaaS に、ほかの組織の表は DB・DWH に含めた。</div>
 </div>
 </body>
 </html>
