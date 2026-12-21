@@ -85,13 +85,17 @@ def test_learner_cells_do_not_use_hidden_helpers():
 
 
 def test_learner_chapters_stay_small():
-    """docs/plan.md の量の目安：コードのセルは 10 まで（%run を除く）、1つのセルは 20 行まで。"""
+    """docs/plan.md の量の目安：コードのセルは 10 まで（%run を除く）、1つのセルは 20 行まで。
+
+    メトリクスビューの YAML だけは、項目ごとに説明・言い換え・表示の形を書くので 100 行まで。
+    """
     for p in SIZED:
         nb, _ = _text(p)
         cells = [s for s in _code_cells(nb) if not s.startswith("%run")]
         assert len(cells) <= 10, f"{p.name}: コードのセルが {len(cells)} 個"
         for src in cells:
-            assert len(src.splitlines()) <= 20, f"{p.name}: {len(src.splitlines())} 行のセル — {src[:60]}"
+            limit = 100 if "WITH METRICS LANGUAGE YAML" in src else 20
+            assert len(src.splitlines()) <= limit, f"{p.name}: {len(src.splitlines())} 行のセル — {src[:60]}"
 
 
 def test_no_text_diagrams_in_markdown():

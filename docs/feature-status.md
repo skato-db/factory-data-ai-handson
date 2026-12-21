@@ -1,6 +1,6 @@
 # 使う機能の状態（Preview / Beta の表記）
 
-公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。最初は 2026-12-17 に（メトリクスビューの行は 2026-12-18 に）確かめ、2026-12-20 にすべての行を確かめ直した。02〜05章を宣言的な書き方（ストリーミングテーブル・マテリアライズドビュー・AUTO CDC）に替えたとき（2026-12-20）、その行を足した。
+公式ドキュメント（docs.databricks.com、AWS）の各ページの冒頭の表記で確かめた。最初は 2026-12-17 に（メトリクスビューの行は 2026-12-18 に）確かめ、2026-12-20 にすべての行を確かめ直した。02〜05章を宣言的な書き方（ストリーミングテーブル・マテリアライズドビュー・AUTO CDC）に替えたとき（2026-12-20）、その行を足した。02章に SDP の紹介とメトリクスビューのメタデータを足したとき（2026-12-21）、表ごとのパイプライン・期待値・パイプラインの画面・メトリクスビューのメタデータの行を確かめ直し、足した。
 ページの冒頭や機能の行に Preview・Beta の表記がないものは「表記なし」と書く（GA とみなせることが多いが、ページには書いていない）。ページに「generally available」と書いてあるものだけを GA と書く。
 各章を作るとき、ハンズオンの前に、もう一度確かめる。
 
@@ -8,10 +8,10 @@
 |---|---|---|---|
 | Auto Loader（`cloudFiles`。`STREAM read_files` の裏で動く） | 表記なし（2026-12-20） | 02・03 | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/ |
 | `read_files`（`schemaHints`、`_rescued_data`、Hive 形式のフォルダの列。CSV の `nullValue` などのオプション） | 表記なし（2026-12-20。ページの更新 2026-11-10。`nullValue` は CSV のオプションの一覧、2026-12-15） | 00・02・03 | https://docs.databricks.com/aws/en/sql/language-manual/functions/read_files 、https://docs.databricks.com/aws/en/spark/api-options |
-| ストリーミングテーブル・マテリアライズドビュー（Databricks SQL とサーバーレスのノートブックで作る。表ごとにパイプラインが1つできる） | 表記なし（2026-12-20。`REORG` だけ Public Preview。ページの更新 2026-12-17） | 02・03・A4・A5 | https://docs.databricks.com/aws/en/ldp/dbsql/streaming 、https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
+| ストリーミングテーブル・マテリアライズドビュー（Databricks SQL とサーバーレスのノートブックで作る。表ごとにパイプラインが1つできる） | 表記なし（2026-12-21。`REORG` だけ Public Preview。ページの更新 2026-12-17）。「A pipeline is automatically created for each streaming table」「A serverless pipeline is automatically created for every standalone materialized view」。02章の7つの表は、表ごとに別の `pipeline_id` を持つ（`tables get` で確かめた。A4 のパイプラインの表は7つとも同じ `pipeline_id`）。このパイプラインは、ふつうのパイプラインの一覧には出ない（定期の更新をかけたものは、**ジョブとパイプライン** の **System Managed** のタブに出る。このタブは Beta） | 02・03・A4・A5 | https://docs.databricks.com/aws/en/ldp/dbsql/streaming 、https://docs.databricks.com/aws/en/ldp/dbsql/materialized 、https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables |
 | マテリアライズドビューの `CLUSTER BY`（liquid clustering） | 表記なし（2026-12-20。ページの更新 2026-12-04） | 02・05 | https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-materialized-view |
 | `CREATE STREAMING TABLE ... FLOW AUTO CDC`（SQL の AUTO CDC） | 表記なし（2026-12-20。`FROM SNAPSHOT` だけ Beta。ページの更新 2026-12-04・2026-12-16） | 02・A4 | https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-streaming-table 、https://docs.databricks.com/aws/en/ldp/cdc |
-| 期待値（`CONSTRAINT ... EXPECT`） | 表記なし（2026-12-20。ページの更新 2026-12-04）。パイプラインの外で作った表の期待値の結果は、パイプラインの画面に出ない（イベントログで見る） | 02・A4 | https://docs.databricks.com/aws/en/ldp/expectations |
+| 期待値（`CONSTRAINT ... EXPECT`） | 表記なし（2026-12-21。ページの更新 2026-12-04）。動きは3つ：`EXPECT`（合わない行も書く。件数を記録）、`ON VIOLATION DROP ROW`（合わない行を落とす）、`ON VIOLATION FAIL UPDATE`（更新を止める。件数は記録しない）。パイプラインの画面の **テーブル** のタブの **エクスペクテーション** の列で件数を見る。パイプラインの外で作った表の期待値の結果は、パイプラインの画面に出ない（イベントログで見る） | 02・A4 | https://docs.databricks.com/aws/en/ldp/expectations |
 | `COPY INTO` | 表記なし（2026-12-20） | 付録 A4（ほかの書き方） | https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/ |
 | `MERGE INTO` | 表記なし（2026-12-20） | 付録 A4（ほかの書き方） | https://docs.databricks.com/aws/en/sql/language-manual/delta-merge-into |
 | `ai_parse_document` | 表記なし（2026-12-20） | 03・付録 A5 | https://docs.databricks.com/aws/en/sql/language-manual/functions/ai_parse_document |
@@ -29,6 +29,7 @@
 | 表のプロパティ `delta.targetFileSize`（ファイルの大きさの目安） | 表記なし（2026-12-21。ページの更新 2026-12-15） | 02（Gold の MV）・05 | https://docs.databricks.com/aws/en/delta/tune-file-size |
 | `OPTIMIZE ... EXTENDED`（キーを選ぶ） | Beta | （使わない） | https://docs.databricks.com/aws/en/tables/operations/optimize-extended |
 | メトリクスビュー（YAML の定義、`fields`・`measures`、`MEASURE()` での照会） | 表記なし（2026-12-20。ページの更新 2026-11-24。YAML の書き方のページは 2026-12-08） | 02・04・05・06・07 | https://docs.databricks.com/aws/en/uc-semantics/metric-views/ 、https://docs.databricks.com/aws/en/metric-views/data-modeling/syntax |
+| メトリクスビューのメタデータ（`comment`、`display_name`、`synonyms`、`format`） | 表記なし（2026-12-21。ページの更新 2026-10-09）。YAML 1.1 と Databricks Runtime 17.3 以上。`display_name` は 255 文字まで、`synonyms` は1項目に 10 個まで（1つ 255 文字まで）。`format` の種類は number・currency・percentage・byte・date・date_time。言い換えは Genie Agent に自動で取り込まれる。`display_name` と `format` は AI/BI ダッシュボードのデータセットに使われる。YAML 1.1 では `#` のコメントは保存のときに消える | 02・06・07 | https://docs.databricks.com/aws/en/metric-views/data-modeling/semantic-metadata 、https://docs.databricks.com/aws/en/metric-views/data-modeling/syntax |
 | メトリクスビューの照会のときの結合 | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/user-joins |
 | メトリクスビューどうしの関係（relationships） | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/relationships |
 | Genie App Builder | **Beta** | 07 | https://docs.databricks.com/aws/en/dev-tools/databricks-apps/genie-app-builder |
@@ -40,7 +41,8 @@
 | Lakeflow Connect：SQL Server | 表記なし（2026-12-20） | 01・付録 A1 | https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-overview |
 | Zerobus Ingest | 表記なし（2026-12-20） | 付録 A2 | https://docs.databricks.com/aws/en/ingestion/zerobus-overview |
 | Python Data Source | 表記なし（2026-12-20） | 付録 A3（01章からは外した） | https://docs.databricks.com/aws/en/pyspark/datasources |
-| Lakeflow Spark Declarative Pipelines（SQL のソースのファイル、パイプラインの設定 `${...}`） | 表記なし（2026-12-20） | 付録 A4 | https://docs.databricks.com/aws/en/ldp/ |
+| Lakeflow Spark Declarative Pipelines（SQL のソースのファイル、パイプラインの設定 `${...}`） | 表記なし（2026-12-21。ページの更新 2026-10-22）。パイプラインは表の依存を調べ、順番と並列を自動で決める（concepts のページ、2026-11-13）。ジョブの **パイプライン** のタスクにして、ジョブのスケジュールやトリガーで動かす（2026-11-13） | 02（紹介）・付録 A4 | https://docs.databricks.com/aws/en/ldp/ 、https://docs.databricks.com/aws/en/ldp/concepts 、https://docs.databricks.com/aws/en/ldp/workflows |
+| パイプラインの画面のグラフ（表のつながり。表を選ぶと、下に件数とデータの品質） | 表記なし（2026-12-21。ページの更新 2026-12-17。同じページの streaming observability と Unified Runs List は Public Preview。どちらも使わない） | 02（画像）・付録 A4 | https://docs.databricks.com/aws/en/ldp/monitoring-ui |
 | Declarative Automation Bundles | 表記なし（2026-12-20） | 04（紹介） | https://docs.databricks.com/aws/en/dev-tools/bundles/ |
 
 ## 01章の図に載せた取り込みの機能
