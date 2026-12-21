@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     if not path.is_file():
         print(
             f"[denylist] 禁止語の一覧がありません: {path}\n"
-            "  README の「実データを入れないための仕組み」に沿って置いてください（リポジトリの外）。",
+            "  CONTRIBUTING.md の「実データを入れないための仕組み」に沿って置いてください（リポジトリの外）。",
             file=sys.stderr,
         )
         return 2
