@@ -21,8 +21,28 @@ SCHEMAS = {
 }
 
 
+def _typed(df, fmt: str):
+    """Parquet のときは、synth.typed_for_parquet と同じ型を付ける（CSV はすべて文字列のまま）。"""
+    if fmt == "csv":
+        return df
+    from pyspark.sql import functions as F
+
+    spark_type = {"timestamp": "timestamp", "double": "double", "int": "int"}
+    nulled = df.select(
+        [F.when(F.col(c) == synth.NULL, None).otherwise(F.col(c)).alias(c) for c in df.columns]
+    )
+    return nulled.select(
+        [
+            F.expr(f"try_cast(`{c}` AS {spark_type[synth.PARQUET_TYPES[c]]})").alias(c)
+            if c in synth.PARQUET_TYPES
+            else F.col(c)
+            for c in nulled.columns
+        ]
+    )
+
+
 def _writer(df, fmt: str):
-    w = df.write.mode("overwrite").partitionBy("day").format(fmt)
+    w = _typed(df, fmt).write.mode("overwrite").partitionBy("day").format(fmt)
     return w.option("header", True) if fmt == "csv" else w
 
 
@@ -36,9 +56,9 @@ def write_spark(spark, cfg: synth.Config, landing: str, future: str, fmt: str = 
     assert fmt in synth.FORMATS, fmt
     it = synth.items(cfg)
     for name, frame in (("item_master", synth.master_frame(cfg)), ("product_master", synth.product_frame())):
-        spark.createDataFrame(frame.astype(str)).coalesce(1).write.mode("overwrite").format(fmt).option(
-            "header", True
-        ).save(f"{landing}/{name}")
+        _typed(spark.createDataFrame(frame.astype(str)), fmt).coalesce(1).write.mode("overwrite").format(
+            fmt
+        ).option("header", True).save(f"{landing}/{name}")
     for root, lo, hi in ((landing, 0, cfg.days), (future, cfg.days, cfg.days + cfg.future_days)):
         keys = synth.chunk_keys(cfg, lo, hi)
         if not keys:

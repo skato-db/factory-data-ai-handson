@@ -435,12 +435,47 @@ def estimate(cfg: Config) -> dict:
 # ---------------------------------------------------------------- 手元で書く（小さい規模）
 
 
+#: Parquet で型を付ける列（列名 → 型）。CSV は元のシステムの出力に合わせて、すべて文字列のまま書く
+PARQUET_TYPES = {
+    "tested_at": "timestamp",
+    "updated_at": "timestamp",
+    "first_value": "double",
+    "retest_value": "double",
+    "lower_limit": "double",
+    "upper_limit": "double",
+    "first_judge": "int",
+    "retest_judge": "int",
+    "total_judge": "int",
+    "retest_count": "int",
+}
+
+
+def typed_for_parquet(df: pd.DataFrame) -> pd.DataFrame:
+    """Parquet に書く前に型を付ける。文字列の NULL は本当の NULL に、数値でない測定値（N/A など）は NULL になる。
+
+    Parquet の列が文字列のままだと、02章の read_files の schemaHints は型を変えずに、値を _rescued_data に回すため。
+    """
+    out = df.astype(str).replace(NULL, None)
+    for col, kind in PARQUET_TYPES.items():
+        if col not in out:
+            continue
+        if kind == "timestamp":
+            out[col] = pd.to_datetime(out[col], errors="coerce").astype(
+                "datetime64[us]"
+            )  # Spark はナノ秒を読めない
+        elif kind == "double":
+            out[col] = pd.to_numeric(out[col], errors="coerce").astype("float64")
+        else:
+            out[col] = pd.to_numeric(out[col], errors="coerce").astype("Int64")
+    return out
+
+
 def _write(df: pd.DataFrame, path: Path, fmt: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if fmt == "csv":
         df.to_csv(path, index=False, lineterminator="\n")
     else:
-        df.astype(str).to_parquet(path, index=False)
+        typed_for_parquet(df).to_parquet(path, index=False)
 
 
 def generate(out: str | Path, cfg: Config | None = None, fmt: str = "csv", clean: bool = True) -> dict:

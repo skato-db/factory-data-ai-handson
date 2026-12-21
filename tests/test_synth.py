@@ -197,6 +197,31 @@ def test_parquet_has_the_same_rows(out, tmp_path):
     assert len(p) == len(_read(root, "inspection_header", "landing"))
 
 
+def test_parquet_columns_have_types(tmp_path):
+    """Parquet は型を付けて書く（02章の read_files の schemaHints は Parquet の文字列の列を変換しないため）。
+    NULL は本当の NULL、測定値は数値（数値でない値は NULL）、日時は日時になる。"""
+    synth.generate(tmp_path, CFG, fmt="parquet")
+    item = pd.concat(
+        [pd.read_parquet(f) for f in sorted(tmp_path.glob("landing/inspection_item/**/*.parquet"))]
+    )
+    head = pd.concat(
+        [pd.read_parquet(f) for f in sorted(tmp_path.glob("landing/inspection_header/**/*.parquet"))]
+    )
+    master = pd.read_parquet(next(tmp_path.glob("landing/item_master/*.parquet")))
+    assert str(item.tested_at.dtype).startswith("datetime64") and str(item.updated_at.dtype).startswith(
+        "datetime64"
+    )
+    assert item.first_value.dtype == "float64" and item.retest_value.dtype == "float64"
+    assert str(item.first_judge.dtype) == "Int64" and item.retest_judge.isna().any()
+    assert not (item.astype(str) == synth.NULL).any().any()
+    assert str(head.total_judge.dtype) == "Int64" and str(head.retest_count.dtype) == "Int64"
+    assert master.lower_limit.dtype == "float64"
+    import pyarrow.parquet as pq
+
+    f = next(tmp_path.glob("landing/inspection_item/**/*.parquet"))
+    assert str(pq.read_schema(f).field("tested_at").type) == "timestamp[us]"  # Spark はナノ秒の日時を読めない
+
+
 def test_presets_scale_up_to_tb():
     est = {k: synth.estimate(c)["csv_gb"] for k, c in synth.PRESETS.items()}
     assert est["s"] < 0.1 < est["m"] < est["l"] < est["tb"]
