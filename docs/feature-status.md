@@ -26,6 +26,7 @@
 | Lakehouse//RT で UC の Python UDF | Beta（一部のリージョン） | （使わない） | https://docs.databricks.com/aws/en/compute/sql-warehouse/real-time-python-udfs |
 | Statement Execution API | 表記なし（2026-12-20。v2 は Lakehouse//RT 向け） | 05 | https://docs.databricks.com/aws/en/dev-tools/sql-execution-tutorial |
 | liquid clustering | GA（ページに「generally available」と記載。2026-12-20） | 02（Gold の MV）・05 | https://docs.databricks.com/aws/en/tables/clustering |
+| 表のプロパティ `delta.targetFileSize`（ファイルの大きさの目安） | 表記なし（2026-12-21。ページの更新 2026-12-15） | 02（Gold の MV）・05 | https://docs.databricks.com/aws/en/delta/tune-file-size |
 | `OPTIMIZE ... EXTENDED`（キーを選ぶ） | Beta | （使わない） | https://docs.databricks.com/aws/en/tables/operations/optimize-extended |
 | メトリクスビュー（YAML の定義、`fields`・`measures`、`MEASURE()` での照会） | 表記なし（2026-12-20。ページの更新 2026-11-24。YAML の書き方のページは 2026-12-08） | 02・04・05・06・07 | https://docs.databricks.com/aws/en/uc-semantics/metric-views/ 、https://docs.databricks.com/aws/en/metric-views/data-modeling/syntax |
 | メトリクスビューの照会のときの結合 | Beta（使わない） | — | https://docs.databricks.com/aws/en/uc-semantics/metric-views/user-joins |
