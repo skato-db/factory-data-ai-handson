@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 00 `00_setup` | 00 `00_setup` | 走行データのコピーをやめ、合成データを作って書く。入力欄に `rt_warehouse_id`、`data_size`（規模）、`data_format`（CSV か Parquet）を足す。同じ設定で作ったデータがあれば作り直さない（作り直すと、COPY INTO が新しいファイルとして読み直すため） | Unity Catalog のボリューム（表記なし） |
 | 01 `01_extraction_overview` | 01 `01_ingestion_overview`（名前を替えた） | 方式を、データの置き場（DB・DWH、ストレージ、SaaS、ストリームの基盤、発生元のアプリ・機器）と2つの軸の3区分（A：その場で読む、B：取り込む、C：発生元から送る）で整理する。B は Lakeflow Connect（DB・ファイル・SaaS・ストリーミング）として書く。OpenSharing はストレージの行に置く。例は業種によらない一般のものにし、題材とのつながりは章の最後に書く | （読むだけ）Lakeflow Connect の SQL Server（表記なし）など |
-| 02 `02_autoloader_medallion` | 02 `02_ingest_medallion`（名前を替えた） | 1日1ファイルの走行サマリー → ヘッダー・明細・検査項目マスタ・品目マスタ（4本）。車両版と同じく、表を1つずつ SQL のセルで宣言する：Bronze は `STREAM read_files` のストリーミングテーブル（`nullValue => 'NULL'`、`schemaHints`。数値でない測定値は `_rescued_data` に残り、期待値で数える）、Silver は `FLOW AUTO CDC`（キーごとに `updated_at` が新しい行）、マスタ2本と Gold はマテリアライズドビュー（Gold は `CLUSTER BY (unit_serial)` と `delta.targetFileSize`（16 MB）。05章の RT もこの表を読む）。直行率・NG 率はメトリクスビュー1つ（`mv_inspection`、YAML をセルに書く）。仕込みの問いは1つ（機種）。ストリーミングテーブルとマテリアライズドビューが何者かを、2文と図1枚で示す。`COPY INTO`・`MERGE` の書き方は付録 A4 | ストリーミングテーブル・マテリアライズドビュー（表記なし）、`FLOW AUTO CDC`（表記なし）、期待値（表記なし）、`read_files`（表記なし）、メトリクスビュー（表記なし） |
+| 02 `02_autoloader_medallion` | 02 `02_ingest_medallion`（名前を替えた） | 1日1ファイルの走行サマリー → ヘッダー・明細・検査項目マスタ・品目マスタ（4本）。車両版と同じく、表を1つずつ SQL のセルで宣言する：Bronze は `STREAM read_files` のストリーミングテーブル（`nullValue => 'NULL'`、`schemaHints`。数値でない測定値は `_rescued_data` に残り、期待値で数える）、Silver は `FLOW AUTO CDC`（キーごとに `updated_at` が新しい行）、マスタ2本と Gold はマテリアライズドビュー（Gold は `CLUSTER BY (unit_serial)` と `delta.targetFileSize`（16 MB）。05章の RT もこの表を読む）。直行率・NG 率はメトリクスビュー1つ（`mv_inspection`、YAML をセルに書く。項目ごとに `display_name`・`comment`・`synonyms`・`format` を付け、使う理由を2〜3行で書く）。仕込みの問いは1つ（機種）。ストリーミングテーブルとマテリアライズドビューが何者かを、2文と図1枚で示す。終わりに、表ごとにパイプラインができることと、SDP のパイプラインにまとめると何ができるか（まとめて更新、期待値、動かすきっかけ）を Markdown で紹介し、付録 A4 に流す。`COPY INTO`・`MERGE` の書き方は付録 A4 | ストリーミングテーブル・マテリアライズドビュー（表記なし）、`FLOW AUTO CDC`（表記なし）、期待値（表記なし）、`read_files`（表記なし）、メトリクスビュー（表記なし） |
 | 03 `03_spec_docs_ai` | 03 `03_docs_ai` | 仕様書 → 検査規格書・検査機の校正記録・不具合報告書。車両版と同じく、テキストの表 `inspection_docs_text` と要約の表 `inspection_docs` の2つ。規格値の抜き出しとマスタとの照合は付録 A5 | `ai_parse_document`（表記なし）、`ai_query`（表記なし） |
 | 04 `04_jobs_schedule` | 04 `04_jobs_schedule` | 車両版と同じく、02章と03章のノートブックを2つのタスクにする（画面で作るのを主にし、コードは短く）。次の日の分を `dbutils.fs.cp` で置いて流し、NG が増え始める仕込みを、ここで見せる | Lakeflow Jobs のスケジュール（表記なし）、ファイル到着のトリガー（表記なし、紹介だけ） |
 | 05 `05_mdf4_impulse` | **05 `05_lakehouse_rt`（新しい章）** | MDF4 と impulse は外す（走行データ固有）。代わりに Lakehouse//RT で、製造番号で絞った `SELECT` を1秒未満で返す。照会は `notebooks/05_queries/` の SQL のファイル（雛形）にし、ノートブックが自分のカタログ・スキーマと製造番号・日を入れたものを `05_queries/mine/`（Git の管理の外）に作る。受講者はそのファイルを SQL エディタで開き、ウェアハウスを替えて流し、時間を見比べる（SQL は書かない）。API の呼び出しは1つのセル。表は作らず、02章の Gold（MV、`CLUSTER BY (unit_serial)`、ファイルは 16 MB ほどに分ける）を読む | **Lakehouse//RT（Public Preview）**、Statement Execution API（表記なし）、liquid clustering（GA、ページに記載） |
@@ -77,7 +77,7 @@
 |---|---|
 | 1章の目的 | 1つ。新しい概念は3つまで（章の頭の表に「名前｜何をするか」で並べる） |
 | コードのセル | 10 まで（`%run` を除く）。02章のように表を作る章でも、1つのセルに1つの表 |
-| 1つのセルの行 | 20 行まで。ふつうは 10 行前後（メトリクスビューの YAML がいちばん長い） |
+| 1つのセルの行 | 20 行まで。ふつうは 10 行前後。メトリクスビューの YAML だけは、項目ごとに説明・言い換え・表示の形を書くので 100 行まで |
 | Python のセル | SQL でできないこと（ファイルを置く、ジョブ・Genie Agent・ダッシュボード・パイプラインを作る、API を呼ぶ）だけ |
 | 見えない道具 | 00・99章以外の受講者のセルでは、`handson.*` や `run_step` を使わない（`%run ./_config`・`%run ./_genie_client` は使う） |
 | 説明 | 章の頭は目的・所要時間・前提の表、概念の表、図1枚。各節は箇条書き3つまで。参考のリンクは章の頭に1行 |

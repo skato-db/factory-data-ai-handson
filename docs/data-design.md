@@ -169,7 +169,7 @@ inspection_item (line_code, inspection_type, inspection_process_code, item_code)
 
 - 結合：Silver のヘッダー・明細・検査項目マスタ・品目マスタ。
 - 主な列：`unit_serial`、`inspection_type`、`inspection_process_code`、`tester_id`、`plant_code`、`line_code`、`product_code`、`model`・`destination`（品目マスタから）、`bearing_lot`、`day`（届いた日）、`item_code`、`item_name`、`unit`、`tested_at`、`first_value`・`first_judge`（初回の値と判定）、`retest_value`・`retest_judge`（最後の再検査の値と判定）、`retest_count`（ヘッダーから）、`total_judge`（ヘッダーから）、`lower_limit`・`upper_limit`（規格の上下限）。
-- メトリクスビュー `mv_inspection`（Gold の明細の粒度）：台数 `units`（製造番号の数）、直行率 `first_pass_yield`、検査数 `inspections`、NG 率 `ng_rate`（初回 NG ÷ 検査数）、平均 `mean_value`。直行率は「集計の範囲（ライン、日、検査の種類など）の中で、初回の判定（`first_judge`）に NG が1つもない台の割合」で、`1 - COUNT(DISTINCT unit_serial) FILTER (WHERE first_judge = 1) / COUNT(DISTINCT unit_serial)`。再検査で OK になった台は直行に数えない。切り口は `day`（`date(tested_at)`）、`line_code`、`inspection_type`、`tester_id`、`model`、`destination`、`item_name`。
+- メトリクスビュー `mv_inspection`（Gold の明細の粒度）：台数 `units`（製造番号の数）、直行率 `first_pass_yield`、検査数 `inspections`、NG 率 `ng_rate`（初回 NG ÷ 検査数）、平均 `mean_value`。直行率は「集計の範囲（ライン、日、検査の種類など）の中で、初回の判定（`first_judge`）に NG が1つもない台の割合」で、`1 - COUNT(DISTINCT unit_serial) FILTER (WHERE first_judge = 1) / COUNT(DISTINCT unit_serial)`。再検査で OK になった台は直行に数えない。切り口は `day`（`date(tested_at)`）、`line_code`、`inspection_type`、`tester_id`、`model`、`destination`、`bearing_lot`、`item_name`。どの項目にも `display_name`（日本語の名前）、`comment`、`synonyms`（日本語と英語の言い換え。例：直行率＝初回合格率・FPY）、`format`（割合・件数・日付）を付ける。
 
 ## 文書の PDF（03章・06章）
 
