@@ -17,6 +17,7 @@ python -m factory_handson.cli data --out build/synth --size s   # 合成デー�
 python3 dev/nb_convert.py notebooks/<名前>.py                       # 下書きの .py を .ipynb（環境バージョン 4）にする
 python3 dev/run_notebook_test.py --profile <p> --upload -p catalog=<c> -p s3_base=s3://<bucket>/<prefix> 00_setup
 # 作業中の src/ や文書の PDF を試すとき：--src <フォルダ> --docs <フォルダ>
+# 1つのスキーマを何人かで使う形を試すとき：-p schema=<スキーマ> -p short_name=<短い名前> を足す（--root で自分の試し用のフォルダに上げる）
 dev/render_diagrams.sh                                            # docs/diagrams/ の HTML から notebooks/images/ の図を作る
 ```
 

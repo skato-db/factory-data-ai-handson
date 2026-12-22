@@ -3,7 +3,7 @@
   {
    "name": "ds_mv",
    "displayName": "検査の指標（メトリクスビュー）",
-   "asset_name": "__CATALOG__.__SCHEMA__.mv_inspection"
+   "asset_name": "__CATALOG__.__SCHEMA__.__PREFIX__mv_inspection"
   },
   {
    "name": "ds_pareto",
@@ -11,7 +11,7 @@
    "queryLines": [
     "WITH ng AS (\n",
     "  SELECT concat(inspection_type, ' ', regexp_replace(item_name, '[0-9]+$', '')) AS item, sum(first_judge) AS ng\n",
-    "  FROM __CATALOG__.__SCHEMA__.gold_inspection_item GROUP BY ALL\n",
+    "  FROM __CATALOG__.__SCHEMA__.__PREFIX__gold_inspection_item GROUP BY ALL\n",
     ")\n",
     "SELECT item, ng, sum(ng) OVER (ORDER BY ng DESC, item ROWS UNBOUNDED PRECEDING) / sum(ng) OVER () AS cum_share\n",
     "FROM ng WHERE ng > 0 ORDER BY ng DESC, item\n"
@@ -22,7 +22,7 @@
    "displayName": "L02 完成検査 E2 の出力軸トルク（値の分布）",
    "queryLines": [
     "SELECT tested_at, tester_id, model, destination, first_value, lower_limit, upper_limit\n",
-    "FROM __CATALOG__.__SCHEMA__.gold_inspection_item\n",
+    "FROM __CATALOG__.__SCHEMA__.__PREFIX__gold_inspection_item\n",
     "WHERE line_code = 'L02' AND inspection_type = 'eol' AND inspection_process_code = 'E2' AND item_name LIKE '出力軸トルク%'\n"
    ]
   }

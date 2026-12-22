@@ -64,3 +64,4 @@ yomiyasu-work/
 
 # 05章のノートブックが、自分の値を入れて作る SQL のファイル
 notebooks/05_queries/mine/
+notebooks/appendix/sdp/mine/

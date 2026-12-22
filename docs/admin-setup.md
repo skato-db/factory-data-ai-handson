@@ -76,6 +76,19 @@ GRANT CREATE EXTERNAL VOLUME, READ FILES, WRITE FILES ON EXTERNAL LOCATION facto
 
 受講者は自分で作ったスキーマの持ち主になるので、その中の表・ボリュームの権限は要りません。ほかの受講者のスキーマは見えません。
 
+### 受講者全員で1つのスキーマを使うとき
+
+受講者にスキーマを作らせず、管理者が用意したスキーマを全員で使うこともできます。受講者は `00_setup` の `schema` にそのスキーマの名前を、`short_name` に自分の短い名前を入れます。表・ボリューム・ジョブ・Genie Agent・ダッシュボードの名前の頭に短い名前が付くので、人ごとに分かれます。`00_setup` はスキーマを作らず、`99_cleanup` もスキーマを消しません。
+
+```sql
+CREATE SCHEMA IF NOT EXISTS handson.factory_handson_shared;
+-- スキーマ：使う、表・マテリアライズドビュー・ボリュームを作る（カタログの CREATE SCHEMA は要らない）
+GRANT USE SCHEMA, CREATE TABLE, CREATE MATERIALIZED VIEW, CREATE VOLUME
+  ON SCHEMA handson.factory_handson_shared TO `handson-users`;
+```
+
+カタログの `USE CATALOG` と外部ロケーションの権限（上の2つ目）は、ここでも要ります。表やボリュームの持ち主は、作った受講者です。ほかの受講者の表は、持ち主が権限を付けない限り読めません。短い名前が同じ人が2人いると名前がぶつかるので、主催者が短い名前を決めて配ると確実です。
+
 そのほかに要るもの：
 
 | もの | 内容 | 使う章 |

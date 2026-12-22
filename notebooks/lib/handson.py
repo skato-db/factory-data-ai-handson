@@ -19,6 +19,8 @@ import shutil
 #: 設定の既定値。00_setup のウィジェットで変えられる。
 DEFAULTS = {
     "catalog": "",  # 必須：受講者全員で使うカタログ（管理者が用意）
+    "schema": "",  # 主催者が指定したスキーマ（何人かで同じスキーマを使う）。空なら <schema_prefix><自分の名前> を作る
+    "short_name": "",  # schema を指定したときに、自分の表・ボリュームの名前の頭に付ける短い名前。空ならメールアドレスから作る
     "s3_base": "",  # 必須：外部ロケーションの中の S3 のパス（例 s3://my-bucket/factory-handson）
     "schema_prefix": "factory_handson_",  # 自分のスキーマ名の接頭辞。スキーマ名は <接頭辞><自分の名前>
     "llm_endpoint": "",  # 空なら、使えるものから自動で選ぶ
@@ -60,6 +62,9 @@ TABLES = {
     "docs_limits": "inspection_docs_limits",  # 付録 A5：検査規格書から抜き出した規格値
 }
 
+#: 00_setup が作るボリューム（landing は S3 の外部ボリューム、work・docs はマネージド）
+VOLUMES = ("landing", "work", "docs")
+
 #: 文書の PDF の置き場所（リポジトリの中の相対パス）。00_setup がボリュームにコピーする
 DOCS_DIR = os.path.join("docs", "pdf")
 
@@ -90,28 +95,68 @@ def save_config(email: str, cfg: dict) -> str:
     return p
 
 
-def derived(cfg: dict, email: str) -> dict:
-    """設定から、スキーマ名・ボリュームのパスなど、決まった名前を作る。"""
+def derived(cfg: dict, email: str, shared: bool | None = None) -> dict:
+    """設定から、スキーマ名・表の名前・ボリュームのパスなど、決まった名前を作る。
+
+    - schema が空（または自動で決まる名前と同じ）：スキーマは <schema_prefix><自分の名前>。表・ボリュームの名前はそのまま
+    - schema を指定した：そのスキーマを何人かで使う。表・ボリュームの名前の頭に <短い名前>_ を付けて、人ごとに分ける
+    - shared=False：schema を指定していても、自分だけのスキーマとして扱う（99_cleanup が、前に 00_setup で作ったスキーマを片付けるとき）
+    """
     key = user_key(email)
-    schema = cfg.get("schema") or f"{cfg['schema_prefix']}{key}"
+    auto = f"{cfg['schema_prefix']}{key}"
+    given = (cfg.get("schema") or "").strip()
+    schema = given or auto
+    given = "" if given == auto or shared is False else given
+    short = user_key(cfg.get("short_name") or "") or key
+    prefix = f"{short}_" if given else ""
+    label = f"{schema}-{short}" if given else schema  # ジョブ・Genie Agent などの名前に入れる、人ごとの印
     vol = f"/Volumes/{cfg['catalog']}/{schema}"
     return {
         "user_key": key,
         "schema": schema,
-        # 外部ボリューム landing の実体（S3）。カタログとスキーマごとに別のパスにする
+        "schema_given": bool(given),  # True なら、指定されたスキーマ（00_setup は作らず、99_cleanup は消さない）
+        "short_name": short,
+        "prefix": prefix,  # 表・ボリュームの名前の頭に付けるもの（スキーマを指定しないときは空）
+        "tables": {k: f"{prefix}{v}" for k, v in TABLES.items()},  # 例 tables["gold"] は <prefix>gold_inspection_item
+        "volumes": {v: f"{prefix}{v}" for v in VOLUMES},
+        # 外部ボリューム landing の実体（S3）。カタログ・スキーマ（と短い名前）ごとに別のパスにする
         # （外部ボリュームは、ほかの外部ボリュームと同じ場所や、その上下の場所を使えないため）
-        "landing_url": cfg["s3_base"].rstrip("/") + f"/{cfg['catalog']}/{schema}/",
-        "landing": f"{vol}/landing",  # 外部ボリューム（S3）：検査データと文書の PDF が届く場所
-        "work": f"{vol}/work",  # マネージドボリューム：翌日以降に届く分の控え
-        "docs": f"{vol}/docs",  # マネージドボリューム：Genie Agent が読む文書の PDF
-        # ジョブ・Genie Agent・ダッシュボードの名前。スキーマごとに別の名前にする（名前で探して作り直す・消す）
-        "job_name": f"{NAME_PREFIX}-{schema}",
-        "agent_name": f"DU 検査データ アシスタント（{schema}）",
-        "dashboard_name": f"DU 検査の振り返り（{schema}）",
-        # 付録 A4 のパイプラインと、その表を作るスキーマ（本編とは分ける）
-        "pipeline_name": f"{NAME_PREFIX}-sdp-{schema}",
-        "sdp_schema": f"{schema}_sdp",
+        "landing_url": cfg["s3_base"].rstrip("/")
+        + f"/{cfg['catalog']}/{schema}/"
+        + (f"{short}/" if given else ""),
+        "landing": f"{vol}/{prefix}landing",  # 外部ボリューム（S3）：検査データと文書の PDF が届く場所
+        "work": f"{vol}/{prefix}work",  # マネージドボリューム：翌日以降に届く分の控え
+        "docs": f"{vol}/{prefix}docs",  # マネージドボリューム：Genie Agent が読む文書の PDF
+        # ジョブ・Genie Agent・ダッシュボードの名前。人ごとに別の名前にする（名前で探して作り直す・消す）
+        "job_name": f"{NAME_PREFIX}-{label}",
+        "agent_name": f"DU 検査データ アシスタント（{label}）",
+        "dashboard_name": f"DU 検査の振り返り（{label}）",
+        # 付録 A4 のパイプラインと、その表（スキーマを指定しないときは別のスキーマ、指定したときは同じスキーマに頭の名前を変えて作る）
+        "pipeline_name": f"{NAME_PREFIX}-sdp-{label}",
+        "sdp_schema": schema if given else f"{schema}_sdp",
+        "sdp_prefix": f"{prefix}sdp_" if given else "",
     }
+
+
+def sql_names(names: dict, **values: str) -> dict:
+    """render_sql で { } の中に書ける名前：表の名前（例 {gold_inspection_item}）、ボリュームのパス（{landing}・{work}）、values。"""
+    out = {base: names["tables"][k] for k, base in TABLES.items()}
+    out.update({"landing": names["landing"], "work": names["work"]})
+    out.update(values)
+    return out
+
+
+def prefix_tables(text: str, prefix: str) -> str:
+    """SQL の中の表の名前（TABLES の名前。パスや文字列の中は除く）の頭に prefix を付ける（付録 A4 のパイプラインのソース）。"""
+    if not prefix:
+        return text
+    names = "|".join(sorted(TABLES.values(), key=len, reverse=True))
+    return re.sub(rf"(?<![/\w.'{{])({names})(?![/\w}}])", lambda m: prefix + m.group(1), text)
+
+
+def render_sql(text: str, names: dict) -> str:
+    """SQL の中の {名前} を、names の値に置き換える（names にない { } はそのまま残す。YAML の {type: ...} など）。"""
+    return re.sub(r"\{(\w+)\}", lambda m: str(names.get(m.group(1), m.group(0))), text)
 
 
 def pick_llm(endpoints: list[dict], preferred: str = "") -> str:
@@ -175,6 +220,10 @@ def setup_config(spark, dbutils, w) -> dict:
         cfg[key] = cfg[key] or DEFAULTS[key]
     missing = [k for k in ("catalog", "s3_base") if not cfg[k]]
     assert not missing, f"上の入力欄に {missing} を入れてから、もう一度このセルを実行してください。"
+    for k in ("schema", "short_name"):
+        assert not cfg[k] or re.fullmatch(r"[A-Za-z0-9_]+", cfg[k]), (
+            f"{k} には、英数字と _ だけの名前を入れてください（空なら自動で決まります）。"
+        )
     assert cfg["s3_base"].startswith("s3://"), "s3_base は s3:// で始まる S3 のパスにしてください。"
     assert cfg["data_size"] in ("s", "m", "l", "tb"), "data_size は s・m・l・tb のどれかにしてください。"
     assert cfg["data_format"] in ("csv", "parquet"), "data_format は csv か parquet にしてください。"
@@ -240,18 +289,36 @@ def setup_config(spark, dbutils, w) -> dict:
             else ""
         )
         print(f"  {k:16}: {cfg[k] or '（なし）'}{note}")
-    print(f"  自分のスキーマ  : {cfg['catalog']}.{names['schema']}")
+    if names["schema_given"]:
+        print(f"  スキーマ        : {cfg['catalog']}.{names['schema']}（指定した名前。何人かで使う）")
+        print(f"  自分の短い名前  : {names['short_name']}（表の名前は {names['tables']['gold']} のようになります）")
+    else:
+        print(f"  自分のスキーマ  : {cfg['catalog']}.{names['schema']}（自動で決めた名前）")
     print(f"  自分の S3      : {names['landing_url']}")
     return cfg
 
 
-def create_my_place(spark, catalog: str, schema: str, landing_url: str) -> None:
-    """自分のスキーマと、ボリューム3つ（landing は S3 の外部ボリューム、work・docs はマネージド）を作る。"""
+def create_my_place(spark, catalog: str, schema: str, landing_url: str, volumes: dict | None = None) -> None:
+    """自分のスキーマと、ボリューム3つ（landing は S3 の外部ボリューム、work・docs はマネージド）を作る。
+
+    スキーマがすでにあれば、作らずにそのまま使う（スキーマを作る権限がなくても、あるスキーマには書ける）。
+    カタログは作らない。volumes はボリュームの名前（derived の volumes。何人かで同じスキーマを使うときは頭に短い名前が付く）。
+    """
+    vols = volumes or {v: v for v in VOLUMES}
     fq = f"`{catalog}`.`{schema}`"
-    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {fq} COMMENT '{SCHEMA_COMMENT}'")
+    if spark.sql(f"SHOW SCHEMAS IN `{catalog}` LIKE '{schema}'").count():
+        print(f"スキーマ {catalog}.{schema} はすでにあるので、そのまま使います。")
+    else:
+        try:
+            spark.sql(f"CREATE SCHEMA IF NOT EXISTS {fq} COMMENT '{SCHEMA_COMMENT}'")
+        except Exception:  # noqa: BLE001
+            raise RuntimeError(
+                f"スキーマ {catalog}.{schema} が見えず、作る権限（CREATE SCHEMA）もありません。"
+                "スキーマの名前を確かめるか、管理者にスキーマを用意して権限を付けてもらってください（docs/admin-setup.md）。"
+            ) from None
     try:
         spark.sql(
-            f"CREATE EXTERNAL VOLUME IF NOT EXISTS {fq}.landing LOCATION '{landing_url}' "
+            f"CREATE EXTERNAL VOLUME IF NOT EXISTS {fq}.`{vols['landing']}` LOCATION '{landing_url}' "
             "COMMENT '検査データのファイルと文書の PDF が届く場所（S3）'"
         )
     except Exception as e:  # noqa: BLE001
@@ -261,11 +328,11 @@ def create_my_place(spark, catalog: str, schema: str, landing_url: str) -> None:
             f"S3 のパス {landing_url} は、別の外部ボリュームがすでに使っています。"
             "前に別のスキーマ名で実行していたら、そのスキーマを 99_cleanup で片付けるか、s3_base を別の値にしてください。"
         ) from None
-    loc = spark.sql(f"DESCRIBE VOLUME {fq}.landing").first()["storage_location"]
+    loc = spark.sql(f"DESCRIBE VOLUME {fq}.`{vols['landing']}`").first()["storage_location"]
     if loc.rstrip("/") != landing_url.rstrip("/"):
-        print(f"注意：landing は前に作った場所 {loc} のまま使います（いまの設定では {landing_url}）。")
-    spark.sql(f"CREATE VOLUME IF NOT EXISTS {fq}.work COMMENT '翌日以降に届く分の控え'")
-    spark.sql(f"CREATE VOLUME IF NOT EXISTS {fq}.docs COMMENT 'Genie Agent が読む文書の PDF'")
+        print(f"注意：{vols['landing']} は前に作った場所 {loc} のまま使います（いまの設定では {landing_url}）。")
+    spark.sql(f"CREATE VOLUME IF NOT EXISTS {fq}.`{vols['work']}` COMMENT '翌日以降に届く分の控え'")
+    spark.sql(f"CREATE VOLUME IF NOT EXISTS {fq}.`{vols['docs']}` COMMENT 'Genie Agent が読む文書の PDF'")
 
 
 def prepare_data(spark, size: str, fmt: str, landing: str, future: str, work: str) -> None:
@@ -380,18 +447,18 @@ def _filter(name, field, label, datasets, pos) -> dict:
     }
 
 
-def build_dashboard(catalog: str, schema: str) -> dict:
+def build_dashboard(catalog: str, schema: str, prefix: str = "") -> dict:
     """品質の振り返りのダッシュボード（AI/BI、serialized_dashboard の中身）を作る。
 
     数字はメトリクスビュー mv_inspection から、パレートと値の分布は gold_inspection_item から引く。
-    パレートの累積の割合は、データセットの SQL の側で計算する。
+    パレートの累積の割合は、データセットの SQL の側で計算する。prefix は表の名前の頭（derived の prefix）。
     """
-    fq = f"{catalog}.{schema}"
+    fq = f"{catalog}.{schema}.{prefix}"
     datasets = [
         {
             "name": "ds_mv",
             "displayName": "検査の指標（メトリクスビュー）",
-            "asset_name": f"{fq}.mv_inspection",
+            "asset_name": f"{fq}mv_inspection",
         },
         {
             "name": "ds_pareto",
@@ -399,7 +466,7 @@ def build_dashboard(catalog: str, schema: str) -> dict:
             "queryLines": [
                 "WITH ng AS (\n",
                 "  SELECT concat(inspection_type, ' ', regexp_replace(item_name, '[0-9]+$', '')) AS item, sum(first_judge) AS ng\n",
-                f"  FROM {fq}.gold_inspection_item GROUP BY ALL\n",
+                f"  FROM {fq}gold_inspection_item GROUP BY ALL\n",
                 ")\n",
                 "SELECT item, ng, sum(ng) OVER (ORDER BY ng DESC, item ROWS UNBOUNDED PRECEDING) / sum(ng) OVER () AS cum_share\n",
                 "FROM ng WHERE ng > 0 ORDER BY ng DESC, item\n",
@@ -410,7 +477,7 @@ def build_dashboard(catalog: str, schema: str) -> dict:
             "displayName": "L02 完成検査 E2 の出力軸トルク（値の分布）",
             "queryLines": [
                 "SELECT tested_at, tester_id, model, destination, first_value, lower_limit, upper_limit\n",
-                f"FROM {fq}.gold_inspection_item\n",
+                f"FROM {fq}gold_inspection_item\n",
                 "WHERE line_code = 'L02' AND inspection_type = 'eol' AND inspection_process_code = 'E2' AND item_name LIKE '出力軸トルク%'\n",
             ],
         },

@@ -51,7 +51,7 @@ tests/              テスト
 
 1. 管理者が共有のもの（カタログ、S3 の外部ロケーション、Lakehouse//RT のウェアハウス）を用意し、受講者に権限を付けます。手順は [docs/admin-setup.md](docs/admin-setup.md) にあります。
 2. 受講者はこのリポジトリをワークスペースに Git フォルダとしてクローンします。
-3. `notebooks/00_setup` に設定（カタログ、S3 のパス、Lakehouse//RT のウェアハウス）を入れ、上から実行します。
+3. `notebooks/00_setup` に設定（カタログ、S3 のパス、Lakehouse//RT のウェアハウス）を入れ、上から実行します。主催者からカタログとスキーマを指定されたときは、`catalog`・`schema` と自分の短い名前（`short_name`）を入れます（空なら、自分のスキーマを自動で作ります）。
 4. 01章から順に実行します。終わったら `99_cleanup` で自分のものを片付けます。
 
 章の計画は [docs/plan.md](docs/plan.md)、合成データの設計は [docs/data-design.md](docs/data-design.md) にあります。
